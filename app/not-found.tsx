@@ -1,0 +1,2 @@
+import Link from 'next/link';
+export default function NotFound(){return <main className="page recovery-screen"><Link className="brand" href="/">ASTRAL</Link><section className="editorial-empty"><span className="mono-label">404 · SAYFA BULUNAMADI</span><h1>Bu sayfanın izini kaybettik.</h1><p>Bağlantı değişmiş veya sayfa kaldırılmış olabilir. Ana sayfadan keşfetmeye devam edebilirsin.</p><Link className="deep-button" href="/">ANA SAYFAYA DÖN ↗</Link></section></main>;}

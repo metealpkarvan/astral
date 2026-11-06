@@ -1,0 +1,12 @@
+import type { FriendUpdates } from './friend-updates';
+import type { Compatibility } from './synastry';
+import type { Chart } from './astrology';
+export type SocialSettings={handle:string;displayName:string;bio:string;discoverable:boolean;shareChart:boolean};
+export type SharedChart=Pick<Chart,'positions'|'ascendant'|'midheaven'|'houses'|'aspects'|'elements'|'unknownTime'|'warning'>;
+export type Connection='none'|'incoming'|'outgoing'|'accepted'|'self';
+export type Member={handle:string;displayName:string;bio:string;bigThree:{sun:string;moon:string|null;ascendant:string|null}|null;connection:Connection;requestId:string|null;chart?:SharedChart|null;chartShared?:boolean;compatibility?:Compatibility|null;updates?:FriendUpdates|null};
+export type FriendRequest={id:string;member:Member;createdAt:string};
+export type FriendsData={friends:Member[];incoming:FriendRequest[];outgoing:FriendRequest[]};
+export type CommunityPost={id:string;title:string;body:string;category:string;sign:number|null;period:string;created_at:string;display_name:string;expert_id:string;likes:number;comments:number;liked:boolean;saved:boolean};
+export type CommunityData={posts:CommunityPost[];following:string[]};
+export type Comment={id:string;body:string;createdAt:string;handle:string;displayName:string;canDelete:boolean};

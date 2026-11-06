@@ -1,0 +1,13 @@
+node_modules
+.next
+.git
+.env*
+.wrangler
+dist
+.sites-runtime
+.agents
+.codex
+outputs
+work
+.openai
+*.tsbuildinfo

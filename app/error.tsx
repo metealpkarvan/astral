@@ -1,0 +1,3 @@
+'use client';
+import Link from 'next/link';
+export default function ErrorPage({retry}:{error:Error&{digest?:string};retry:()=>void}){return <main className="page recovery-screen"><Link className="brand" href="/">ASTRAL</Link><section className="editorial-empty" role="alert"><span className="mono-label">BİR AKSAKLIK OLDU</span><h1>Kaldığın yerden devam edelim.</h1><p>Bu ekran yüklenemedi. Yeniden deneyebilir veya ana sayfaya dönebilirsin.</p><div className="recovery-actions"><button className="deep-button" onClick={retry}>YENİDEN DENE ↗</button><Link className="button" href="/">Ana sayfaya dön</Link></div></section></main>;}
