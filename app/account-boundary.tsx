@@ -1,19 +1,28 @@
 'use client';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import {useEffect,useState} from 'react';
 import {useAuth,useClerk} from '@clerk/nextjs';
 import type {Sky} from '@/lib/astrology';
 import {matchesSession,type AccountIdentity} from '@/lib/account';
 import {api} from '@/lib/api-client';
+import {viewFromHash} from '@/lib/navigation';
 import {AuthWaiting} from './auth-waiting';
-import Astral from './astral';
+import {useViewHash} from './use-navigation';
+
+const Astral = dynamic(() => import('./astral'), {
+  loading: () => <main className="auth-screen"><p role="status">Astral açılıyor…</p></main>,
+});
 
 export function AccountBoundary({initialSky}:{initialSky:Sky}) {
   const {isLoaded,isSignedIn,userId,sessionId}=useAuth();
   const [exploring,setExploring]=useState(false);
+  const section = viewFromHash(useViewHash());
   if(exploring)return <Astral key="unverified-guest" initialSky={initialSky} user={null} admin={false}/>;
   if(!isLoaded)return <AccountLoading onExplore={()=>setExploring(true)}/>;
-  if(!isSignedIn||!userId||!sessionId)return <CleanWelcome key="guest" initialSky={initialSky}/>;
+  if(!isSignedIn||!userId||!sessionId){
+    return section ? <Astral key="guest" initialSky={initialSky} user={null} admin={false}/> : <CleanWelcome/>;
+  }
   // Remount all profile, chart, social and saved-reading state on an identity change.
   return <VerifiedAccount key={`${userId}:${sessionId}`} userId={userId} sessionId={sessionId} initialSky={initialSky} onExplore={()=>setExploring(true)}/>;
 }
@@ -28,7 +37,11 @@ function VerifiedAccount({userId,sessionId,initialSky,onExplore}:{userId:string;
     async function load(){
       try{
         const validation=await api<{ready:boolean}>('auth/status','GET',undefined,controller.signal);
-        if(!validation.ready){if(!controller.signal.aborted)window.location.replace('/sign-in?clean=1');return;}
+        if(!validation.ready){
+          const section = viewFromHash(window.location.hash) ?? 'profile';
+          if(!controller.signal.aborted)window.location.replace(`/sign-in?next=${encodeURIComponent(`/#${section}`)}`);
+          return;
+        }
         const data=await api<AccountIdentity>('me','GET',undefined,controller.signal);
         if(!matchesSession(data,userId,sessionId))throw new Error('Oturum değişti. Devam etmek için hesabını yeniden doğrula.');
         if(!controller.signal.aborted)setAccount(data);
@@ -42,10 +55,19 @@ function VerifiedAccount({userId,sessionId,initialSky,onExplore}:{userId:string;
   return <Astral initialSky={initialSky} user={account.user} admin={account.admin}/>;
 }
 
-function CleanWelcome({initialSky}:{initialSky:Sky}){
-  const [exploring,setExploring]=useState(false);
-  if(exploring)return <Astral initialSky={initialSky} user={null} admin={false}/>;
-  return <main className="auth-screen clean-welcome"><Link className="brand" href="/">ASTRAL</Link><section className="editorial-empty"><span className="mono-label">KENDİ GÖKYÜZÜNE HOŞ GELDİN</span><h1>Gökyüzün sana ait.</h1><p>Yeniysen hesabını oluştur. Daha önce kayıt olduysan kendi hesabınla giriş yap; haritan ve kaydettiklerin seni bekliyor.</p><div className="welcome-actions"><Link className="deep-button" href="/sign-in">GİRİŞ YAP</Link><Link className="button" href="/sign-up">HESAP OLUŞTUR</Link></div><button className="editorial-link" onClick={()=>setExploring(true)}>Hesap oluşturmadan keşfet</button></section></main>;
+function CleanWelcome(){
+  return <main className="auth-screen clean-welcome">
+    <Link className="brand" href="/">ASTRAL</Link>
+    <section className="editorial-empty">
+      <h1>Gökyüzün sana ait.</h1>
+      <p>Günlük gökyüzünü keşfet. Doğum haritanı ve tarot açılımlarını hesabında sakla.</p>
+      <div className="welcome-actions">
+        <Link className="deep-button" href="/sign-in">GİRİŞ YAP</Link>
+        <Link className="button" href="/sign-up">HESAP OLUŞTUR</Link>
+      </div>
+      <a className="editorial-link welcome-explore" href="#discover">Hesap oluşturmadan keşfet</a>
+    </section>
+  </main>;
 }
 
 function AccountLoading({onExplore}:{onExplore:()=>void}){return <main className="auth-screen"><Link className="brand" href="/">ASTRAL</Link><AuthWaiting message="Hesabın kontrol ediliyor…" onExplore={onExplore}/></main>}
