@@ -1,0 +1,730 @@
+'use client';
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowLeft, ArrowUpRight, Download, Share2 } from 'lucide-react';
+import { DateTime } from 'luxon';
+import { calculateChart, positionsAt, profileSchema, signs, zodiac, type Profile } from '@/lib/astrology';
+import { coreReading } from '@/lib/natal-details';
+import {
+  periodText,
+  ageAt,
+  lifeTimeline,
+  lords,
+  range,
+  themes,
+  topics,
+  zone,
+  type Reading,
+  type Window,
+} from '@/lib/life-timeline';
+import { systems } from '@/lib/life-systems';
+import { areaGuide, questions } from '@/lib/life-guide';
+import { ProfileForm } from './forms';
+import { ChartWheel } from './chart-wheel';
+import { LifeChart, TimelinePlot } from './life-charts';
+import { Letters, Ask } from './life-interactions';
+import { toast } from 'sonner';
+
+type Props = { profile: Profile | null; userId?: string; saved: boolean; onAuth: () => void };
+const sections = [
+  'Özet',
+  'Geçmiş',
+  'Gelecek',
+  'Çizelge',
+  'Yaşam alanları',
+  'Harita',
+  'Sorular',
+  'Yedi sistem',
+  'Semboller',
+  'Mektuplar',
+  'Soru sor',
+];
+const localKey = 'astral.guest.reading.v1';
+function tickKey(p: Profile, birth: number, owner?: string) {
+  const fingerprint = Array.from([birth, p.firstName, p.latitude, p.longitude].join('|')).reduce(
+    (n, c) => Math.imul(n ^ c.charCodeAt(0), 16777619),
+    2166136261,
+  );
+  return 'astral.ticks.' + (owner || 'guest') + '.' + fingerprint;
+}
+function restore() {
+  try {
+    const item = JSON.parse(localStorage.getItem(localKey) || 'null');
+    if (!item || typeof item.lastName !== 'string') return null;
+    const valid = profileSchema.parse({ ...item, lastName: item.lastName || '—' });
+    calculateChart(valid);
+    return { ...valid, lastName: item.lastName };
+  } catch {
+    return null;
+  }
+}
+function Preview({ form }: { form: Partial<Profile> }) {
+  const [today] = useState(() => new Date());
+  const date = form.birthDate && form.birthDate.length === 10 ? new Date(form.birthDate + 'T12:00Z') : today;
+  const valid = date.getFullYear() >= 1900 && date.getFullYear() <= today.getFullYear();
+  let positions = positionsAt(valid ? date : today);
+  let ascendant = null;
+  if (form.latitude !== undefined && form.longitude !== undefined && form.birthDate && form.timezone) {
+    try {
+      const chart = calculateChart(form as Profile);
+      positions = chart.positions;
+      ascendant = chart.ascendant;
+    } catch {
+      /* The form shows validation once the entry is complete. */
+    }
+  }
+  return (
+    <div className="life-preview">
+      <ChartWheel positions={positions} ascendant={ascendant} />
+      <small>{valid && form.birthDate ? 'Doğum günü önizlemesi' : 'Şu anki gökyüzü'}</small>
+    </div>
+  );
+}
+export default function LifeReading(props: Props) {
+  const [person, setPerson] = useState<Profile | null>(
+    () => props.profile ?? (props.userId ? null : restore()),
+  );
+  const [editing, setEditing] = useState(!person);
+  const [form, setForm] = useState<Partial<Profile>>({});
+  const [remember, setRemember] = useState(() => !props.userId && !!person && !props.profile);
+  const [day, setDay] = useState(() => DateTime.now().setZone(zone).toISODate()!);
+  useEffect(() => {
+    const check = () => setDay(DateTime.now().setZone(zone).toISODate()!);
+    const timer = setInterval(check, 60000);
+    window.addEventListener('pageshow', check);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('pageshow', check);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, []);
+  const reading = useMemo(
+    () =>
+      person
+        ? lifeTimeline(
+            person,
+            Math.max(DateTime.fromISO(day, { zone }).toMillis(), Date.parse(calculateChart(person).utc)),
+          )
+        : null,
+    [person, day],
+  );
+  function forget() {
+    try {
+      if (person && reading) localStorage.removeItem(tickKey(person, reading.birth));
+      localStorage.removeItem(localKey);
+      setRemember(false);
+    } catch {
+      toast.error('Cihaz kaydı silinemedi.');
+    }
+  }
+  function change(next: Profile | null) {
+    setPerson(next);
+    setEditing(true);
+    window.scrollTo(0, 0);
+    if (!next) setRemember(false);
+  }
+  if (editing || !reading || !person)
+    return (
+      <div className="life life-setup">
+        <div>
+          <span className="mono-label">YAŞAM REHBERİ</span>
+          <h1>Hayatının dönüm noktaları.</h1>
+          <p>
+            Doğduğun gökyüzünden bugüne uzanan dönemleri keşfet. Ardından aşk, iş ve ev hayatında önüne çıkan
+            yıllara göz at.
+          </p>
+          <Preview form={form} />
+        </div>
+        <div>
+          {(person || props.profile) && (
+            <button
+              className="life-link"
+              onClick={() => {
+                setPerson(person || props.profile);
+                setEditing(false);
+              }}
+            >
+              <ArrowLeft size={16} /> Rehbere dön
+            </button>
+          )}
+          <ProfileForm
+            readingMode
+            profile={person}
+            onPreview={setForm}
+            onCalculate={(_, p) => {
+              if (!props.userId && remember) {
+                try {
+                  localStorage.setItem(localKey, JSON.stringify(p));
+                } catch {
+                  toast.error('Rehber hazır, ancak bu cihazda saklanamadı.');
+                }
+              } else if (!props.userId && !remember && person && restore()) forget();
+              setPerson(p);
+              setEditing(false);
+              window.scrollTo(0, 0);
+            }}
+          />
+          {!props.userId && (
+            <label className="life-check">
+              <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+              Doğum bilgilerimi bu cihazda hatırla
+            </label>
+          )}
+          {props.profile && (
+            <p className="life-muted">Burada yaptığın denemeler hesap profilini değiştirmez.</p>
+          )}
+        </div>
+      </div>
+    );
+  return (
+    <Report
+      key={JSON.stringify(person)}
+      p={person}
+      r={reading}
+      owner={props.userId}
+      saved={props.saved && person === props.profile}
+      onAuth={props.onAuth}
+      edit={() => change(person)}
+      another={() => change(null)}
+      forget={
+        !props.userId && remember
+          ? () => {
+              forget();
+              change(null);
+            }
+          : undefined
+      }
+      reset={props.profile && person !== props.profile ? () => setPerson(props.profile) : undefined}
+    />
+  );
+}
+
+function Report({
+  p,
+  r,
+  owner,
+  saved,
+  edit,
+  another,
+  forget,
+  reset,
+  onAuth,
+}: {
+  p: Profile;
+  r: Reading;
+  owner?: string;
+  saved: boolean;
+  edit: () => void;
+  another: () => void;
+  forget?(): void;
+  reset?(): void;
+  onAuth: () => void;
+}) {
+  const [tab, setTab] = useState(0);
+  const [extras, setExtras] = useState<number[]>([]);
+  const [filter, setFilter] = useState(-1);
+  const [question, setQuestion] = useState('');
+  const [exporting, setExporting] = useState(false);
+  const data = useMemo(() => systems(p, r), [p, r]);
+  const adult = ageAt(p, r.now) >= 18;
+  const visible = [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, ...(adult ? extras : [])];
+  const future = r.windows.filter((w) => w.end > r.now && visible.includes(w.topic));
+  const matches = future.filter((w) => filter < 0 || w.topic === filter);
+  const list = questions(r, visible);
+  const sun = r.chart.positions[0];
+  const current = r.current;
+  const next =
+    future.find((w) => w.start > r.now && w.source.startsWith('Jüpiter ve Satürn')) ??
+    future.find((w) => w.start > r.now && w.kind === 'açılım');
+  const last = r.periods.filter((x) => x.end <= r.now).at(-1);
+  const best = data.years
+    .map((y) => ({
+      ...y,
+      count: new Set(
+        future
+          .filter((w) => w.kind === 'açılım' && DateTime.fromMillis(w.start, { zone }).year === y.year)
+          .map((w) => w.topic),
+      ).size,
+    }))
+    .sort((a, b) => b.count - a.count)[0];
+  function go(i: number) {
+    setTab(i);
+    document
+      .querySelectorAll<HTMLElement>('.life-nav button')
+      [i]?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    window.scrollTo(0, 0);
+    requestAnimationFrame(() => document.getElementById('life-result')?.focus({ preventScroll: true }));
+  }
+  function ask(text: string) {
+    setQuestion(text);
+    go(10);
+  }
+  async function output(kind: 'card' | 'pdf') {
+    setExporting(true);
+    try {
+      const exporter = await import('./life-export');
+      if (kind === 'card')
+        await exporter.shareCard(
+          data.list[0].title,
+          current ? themes[current.minor][0] : signs[sun.sign].theme,
+        );
+      else await exporter.downloadReport(p, r, data, visible, list);
+    } catch (e) {
+      if (!(e instanceof Error && e.name === 'AbortError'))
+        toast.error('Dosya hazırlanamadı. Yeniden deneyebilirsin.');
+    } finally {
+      setExporting(false);
+    }
+  }
+  return (
+    <article className="life">
+      <header className="life-top">
+        <button onClick={edit}>Bilgileri düzenle</button>
+        <span>YAŞAM REHBERİ</span>
+      </header>
+      <nav aria-label="Yaşam rehberi bölümleri" className="life-nav">
+        {sections.map((title, i) => (
+          <button key={title} aria-current={tab === i ? 'page' : undefined} onClick={() => go(i)}>
+            {title}
+          </button>
+        ))}
+      </nav>
+      <section id="life-result" tabIndex={-1}>
+        {tab !== 0 && (
+          <>
+            <span className="mono-label">
+              {p.firstName} · {data.list[0].title}
+            </span>
+            <h2>{sections[tab]}</h2>
+          </>
+        )}
+        {tab === 0 && (
+          <>
+            <div className="life-intro">
+              <span className="mono-label">{data.list[0].title}</span>
+              <h1>{p.firstName}, şu an hayatında ne öne çıkıyor?</h1>
+              <p>
+                {current ? periodText(p, current, r.now) : coreReading('sun', sun.longitude, r.chart).text}
+              </p>
+            </div>
+            <div className="life-actions">
+              <button disabled={exporting} onClick={() => output('pdf')}>
+                <Download size={16} /> {exporting ? 'Hazırlanıyor…' : 'PDF indir'}
+              </button>
+              <button disabled={exporting} onClick={() => output('card')}>
+                <Share2 size={16} /> Kart paylaş
+              </button>
+            </div>
+            {r.boundaries.map((boundary) => (
+              <div className="life-highlight" key={boundary.system}>
+                <h3>{boundary.system} haritasında yükselen sınırı</h3>
+                <p>
+                  {boundary.minute} dakika {boundary.direction < 0 ? 'önce' : 'sonra'} doğmuş olsaydın
+                  yükselenin {signs[zodiac(boundary.alternate).sign].name} olurdu.
+                </p>
+                {[boundary.original, boundary.alternate].map((lon) => (
+                  <p key={lon}>
+                    <b>{signs[zodiac(lon).sign].name}</b> · {coreReading('asc', lon, r.chart).text}
+                  </p>
+                ))}
+                <button className="life-link" onClick={edit}>
+                  Saati kontrol et ↗
+                </button>
+              </div>
+            ))}
+            <div className="life-overview">
+              {last && (
+                <Jump
+                  title="Geride kalan dönem"
+                  subtitle={range(last)}
+                  body={themes[last.minor][0] + ' · ' + lords[last.major] + ' / ' + lords[last.minor]}
+                  onClick={() => go(1)}
+                />
+              )}
+              {current && (
+                <Jump
+                  title="Şimdi"
+                  subtitle={themes[current.minor][0]}
+                  body={lords[current.major] + ' / ' + lords[current.minor] + ' · ' + range(current)}
+                  onClick={() => go(3)}
+                />
+              )}
+              {next && (
+                <Jump
+                  title="Sırada"
+                  subtitle={topics[next.topic][0] + ' · ' + range(next)}
+                  body={next.text}
+                  onClick={() => {
+                    setFilter(next.topic);
+                    go(2);
+                  }}
+                />
+              )}
+              {[9, 4].map((i) => (
+                <Jump
+                  key={i}
+                  title={topics[i][0]}
+                  subtitle={areaGuide(r, i).planet}
+                  body={areaGuide(r, i).intro}
+                  onClick={() => {
+                    setFilter(i);
+                    go(4);
+                  }}
+                />
+              ))}
+              <Jump
+                title="Dikkat çeken yıl"
+                subtitle={String(best.year)}
+                body={best.title + ' · ' + best.count + ' farklı alanda yeni bir dönem başlıyor.'}
+                onClick={() => go(7)}
+              />
+            </div>
+            <button className="life-link" onClick={() => ask('')}>
+              Rehberine bir soru sor ↗
+            </button>
+          </>
+        )}
+        {r.chart.unknownTime && (
+          <p className="notice">
+            Saat bilinmediği için yükselen, evler ve Ay’a bağlı dönemler gösterilmiyor. Zaman çizelgesinde
+            Güneş burcun referans alındı.
+          </p>
+        )}
+        {(tab === 2 || tab === 4) && (
+          <>
+            <div className="life-options">
+              <button aria-pressed={filter === -1} onClick={() => setFilter(-1)}>
+                Tümü
+              </button>
+              {visible.map((i) => (
+                <button key={i} aria-pressed={filter === i} onClick={() => setFilter(i)}>
+                  {topics[i][0]}
+                </button>
+              ))}
+            </div>
+            {adult && (
+              <div className="life-options">
+                <small>İsteğe bağlı</small>
+                {[6, 12].map((i) => (
+                  <label key={i} className="life-check">
+                    <input
+                      type="checkbox"
+                      checked={extras.includes(i)}
+                      onChange={(e) => {
+                        setExtras(e.target.checked ? [...extras, i] : extras.filter((x) => x !== i));
+                        if (filter === i) setFilter(-1);
+                      }}
+                    />
+                    {topics[i][0]}
+                  </label>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+        {tab === 1 && <Past p={p} r={r} owner={owner} ask={ask} />}
+        {tab === 2 && (
+          <div>
+            {matches.length === 0 && (
+              <p>Bu başlık için çizelgenin kapsadığı yıllarda yeni bir dönem bulunmuyor.</p>
+            )}
+            {matches.map((w) => (
+              <Forecast key={w.source + w.start + w.topic + w.text} w={w} p={p} r={r} ask={ask} />
+            ))}
+          </div>
+        )}
+        {tab === 3 && (
+          <>
+            <TimelinePlot r={r} visible={visible} />
+            {r.periods.length > 0 && (
+              <details>
+                <summary>Tüm ana ve alt dönemler</summary>
+                {r.periods.map((s) => (
+                  <p key={s.start}>
+                    {range(s)} · {lords[s.major]} / {lords[s.minor]} — {themes[s.minor][0]}
+                  </p>
+                ))}
+              </details>
+            )}
+          </>
+        )}
+        {tab === 4 &&
+          visible
+            .filter((i) => filter === -1 || filter === i)
+            .map((i) => {
+              const a = areaGuide(r, i);
+              return (
+                <details key={i + ':' + filter} open={filter === i}>
+                  <summary>
+                    {topics[i][0]} · {a.planet}
+                  </summary>
+                  <p>{a.intro}</p>
+                  {[a.past, a.current, a.next].map(
+                    (w, j) =>
+                      w && (
+                        <div key={j}>
+                          <h4>
+                            {['Geçmiş', 'Şu an', 'Sırada'][j]} · {range(w)}
+                          </h4>
+                          <p>{w.text}</p>
+                        </div>
+                      ),
+                  )}
+                  <p>
+                    <b>Sana uygun bir adım</b> · {topics[i][2]}
+                  </p>
+                </details>
+              );
+            })}
+        {tab === 5 && <LifeChart r={r} />}
+        {tab === 6 &&
+          list.map(([q, a]) => (
+            <details key={q}>
+              <summary>{q}</summary>
+              <p>{a}</p>
+            </details>
+          ))}
+        {tab === 7 && (
+          <>
+            {data.list.map((x) => (
+              <div className="life-row" key={x.name}>
+                <span className="mono-label">{x.name}</span>
+                <h3>{x.title}</h3>
+                <p>{x.copy}</p>
+                <small>{x.detail}</small>
+              </div>
+            ))}
+            <h3>Ortak temalar</h3>
+            {data.groups
+              .filter((g) => g.members.length > 1)
+              .map((g) => (
+                <p key={g.name}>
+                  {g.name} · {g.members.join(', ')}
+                </p>
+              ))}
+            {data.groups.every((g) => g.members.length === 1) && (
+              <p>Bu doğum tarihinde her sistem farklı bir eğilimi öne çıkarıyor.</p>
+            )}
+            <h3>Farklı yönlerin</h3>
+            <p>
+              {data.groups[0].members.join(', ')} için “{data.groups[0].name}” öne çıkıyor.{' '}
+              {data.groups.at(-1)?.members.join(', ')} ise “{data.groups.at(-1)?.name}” temasını vurguluyor.
+              Bu yönlerin farklı ortamlarda belirginleşebilir.
+            </p>
+            <h3>Önündeki altı yıl</h3>
+            <p>Yılın ortasındaki göstergeleri karşılaştır. Birden çok başlık varsa oylar eşit.</p>
+            {data.years.map((y) => (
+              <details key={y.year}>
+                <summary>
+                  {y.year} · {y.title}
+                </summary>
+                <p>Bu yıl {y.age} yaşına giriyorsun.</p>
+                {y.votes.map((v) => (
+                  <p key={v.name}>
+                    {v.name} · {v.reason} → <b>{v.label}</b>
+                  </p>
+                ))}
+              </details>
+            ))}
+          </>
+        )}
+        {tab === 8 && (
+          <>
+            <p>
+              Vedik {p.birthTime ? 'yükseleninin' : 'Güneş burcunun'} yöneticisi {data.ruler} ile
+              ilişkilendirilen simgeler ve doğum tarihinden gelen sayılar.
+            </p>
+            {data.lucky.map((value, i) => (
+              <div key={i} className="life-row">
+                <small>{['Gün', 'Renk', 'Sayılar', 'Taş', 'Küçük bir alışkanlık'][i]}</small>
+                <h3>{value}</h3>
+              </div>
+            ))}
+          </>
+        )}
+        {tab === 9 && <Letters r={r} signedIn={!!owner} saved={saved} adult={adult} onAuth={onAuth} />}
+        {tab === 10 && <Ask r={r} visible={visible} initial={question} signedIn={!!owner} />}
+      </section>
+      <div className="life-bottom">
+        {tab < sections.length - 1 && (
+          <button className="deep-button" onClick={() => go(tab + 1)}>
+            Sonraki bölüm · {sections[tab + 1]} →
+          </button>
+        )}
+        <details>
+          <summary>Bu rehber nasıl hesaplandı?</summary>
+          <p>
+            Batı haritasında tropikal zodyak, Vedik görünümde yaklaşık Lahiri farkı (
+            {r.vedic.offset.toFixed(2)}°) ve tam burç evleri kullanılır. Ay’ın 27 konaktan hangisinde olduğu
+            ve o konağın ne kadarını geçtiği, 120 yıllık Vimşottari dizisinin başlangıcını belirler. Bir yıl
+            365,25 gün kabul edilir.
+          </p>
+          <p>
+            Çizelge, doğumdan itibaren Jüpiter ve Satürn’ün her ayın ortasındaki konumunu izler. Jüpiter ve
+            Satürn aynı evi etkilediğinde ortak bir dönem vurgulanır. Geri harekette aynı konu yeniden
+            belirebilir. Tarihler yaklaşık, yorumlar semboliktir. Yedi sistemin benzerlikleri Astral’in tema
+            eşleştirmelerine dayanır. Altı yıllık karşılaştırmada Maya ve Myanmar gün simgeleri oy kullanmaz.
+          </p>
+        </details>
+        <button className="life-link" onClick={another}>
+          Başka biri için oluştur ↗
+        </button>
+        {reset && (
+          <button className="life-link" onClick={reset}>
+            Kendi rehberime dön
+          </button>
+        )}
+        {forget && (
+          <button className="life-link" onClick={forget}>
+            Bu cihazdaki doğum bilgilerini sil
+          </button>
+        )}
+        {process.env.NEXT_PUBLIC_SUPPORT_URL?.startsWith('https://') && (
+          <a
+            className="life-link"
+            href={process.env.NEXT_PUBLIC_SUPPORT_URL}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Astral’e destek ol ↗
+          </a>
+        )}
+      </div>
+    </article>
+  );
+}
+function Jump({
+  title,
+  subtitle,
+  body,
+  onClick,
+}: {
+  title: string;
+  subtitle: string;
+  body: string;
+  onClick: () => void;
+}) {
+  return (
+    <button className="life-row" onClick={onClick}>
+      <span className="mono-label">{title}</span>
+      <ArrowUpRight size={17} />
+      <strong>{subtitle}</strong>
+      <span>{body}</span>
+    </button>
+  );
+}
+function Forecast({ w, p, r, ask }: { w: Window; p: Profile; r: Reading; ask: (q: string) => void }) {
+  const start = Math.max(r.now, w.start);
+  return (
+    <details>
+      <summary>
+        <small>
+          {w.start <= r.now ? 'Şu an · ' : ''}
+          {range(w)} · {ageAt(p, start)} yaş
+        </small>
+        {topics[w.topic][0]} · {w.kind}
+      </summary>
+      <p>{w.text}</p>
+      <small>{w.source}</small>
+      <button
+        className="life-link"
+        onClick={() => ask(DateTime.fromMillis(start, { zone }).year + ' ' + topics[w.topic][0])}
+      >
+        Bu dönemi sor ↗
+      </button>
+    </details>
+  );
+}
+function Past({ p, r, owner, ask }: { p: Profile; r: Reading; owner?: string; ask: (q: string) => void }) {
+  const key = tickKey(p, r.birth, owner);
+  const [checked, setChecked] = useState<string[]>(() => {
+    try {
+      const items = JSON.parse(localStorage.getItem(key) || '[]');
+      return Array.isArray(items) ? items : [];
+    } catch {
+      return [];
+    }
+  });
+  const entries = [
+    ...r.periods
+      .filter((s) => s.end <= r.now)
+      .map((s) => ({
+        ...s,
+        title: themes[s.minor][0],
+        text: periodText(p, s, r.now),
+        source: lords[s.major] + ' / ' + lords[s.minor],
+      })),
+    ...r.windows
+      .filter((w) => w.end <= r.now && w.topic !== 6 && w.topic !== 12 && w.end - w.start >= 80 * 86400000)
+      .map((w) => ({ ...w, title: topics[w.topic][0], text: w.text })),
+  ].sort((a, b) => a.start - b.start);
+  const eligible = entries.filter((s) => ageAt(p, s.start) >= 5);
+  function save(next: string[]) {
+    setChecked(next);
+    try {
+      if (next.length) localStorage.setItem(key, JSON.stringify(next));
+      else localStorage.removeItem(key);
+    } catch {
+      toast.error('İşaretlerin yalnızca bu sayfa açıkken saklanabilir.');
+    }
+  }
+  return (
+    <>
+      <p>Hatırladığın dönemlerden sana uyanları işaretle. Seçimlerin yalnızca bu cihazda saklanır.</p>
+      <p role="status">
+        {eligible.filter((e) => checked.includes(e.start + e.source + e.title)).length} / {eligible.length}{' '}
+        işaretli
+      </p>
+      {[0, 5, 12, 18, 25, 35, 45, 55, 65, 75, 85, 95].map((age, i, limits) => {
+        const rows = entries.filter(
+          (s) => ageAt(p, s.start) >= age && ageAt(p, s.start) < (limits[i + 1] ?? Infinity),
+        );
+        if (!rows.length) return null;
+        return (
+          <details key={age}>
+            <summary>
+              {['İlk yıllar', 'Okul yılları', 'Ergenlik'][i] ?? age + ' yaşından itibaren'} · {rows.length}{' '}
+              dönem
+            </summary>
+            {rows.map((e) => {
+              const id = e.start + e.source + e.title;
+              return (
+                <div key={id} className="life-row">
+                  <label className="life-check">
+                    {age >= 5 && (
+                      <input
+                        type="checkbox"
+                        checked={checked.includes(id)}
+                        onChange={(v) =>
+                          save(v.target.checked ? [...checked, id] : checked.filter((x) => x !== id))
+                        }
+                      />
+                    )}
+                    <b>
+                      {range(e)} · {e.title}
+                    </b>
+                  </label>
+                  <p>{e.text}</p>
+                  <small>{e.source}</small>
+                  <button
+                    className="life-link"
+                    onClick={() =>
+                      ask(DateTime.fromMillis(e.start, { zone }).year + ' yılında ne öne çıktı?')
+                    }
+                  >
+                    O yılı sor ↗
+                  </button>
+                </div>
+              );
+            })}
+          </details>
+        );
+      })}
+      {checked.length > 0 && (
+        <button className="life-link" onClick={() => save([])}>
+          İşaretleri temizle
+        </button>
+      )}
+    </>
+  );
+}

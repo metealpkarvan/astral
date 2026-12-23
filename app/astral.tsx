@@ -17,6 +17,7 @@ import { ProfileForm,api } from './forms';
 import { Producer,Admin,type Application,type Article,type Expert } from './producers';
 import { Tarot,ReadingCards } from './tarot';
 import {SavedTarotList,type SavedReading} from './saved-tarot-list';
+import dynamic from 'next/dynamic';
 import { Home } from './home';
 import { useSky } from './use-sky';
 import { Friends } from './friends';
@@ -26,6 +27,7 @@ import type { SocialSettings } from '@/lib/social';
 import {matchesSession,type AccountUser} from '@/lib/account';
 import {useNavigation,navigate} from './use-navigation';
 import type {View} from '@/lib/navigation';
+const LifeReading = dynamic(()=>import('./life-reading'), {loading:()=> <p role="status" className="loading">Yaşam rehberin hazırlanıyor…</p>});
 type User=AccountUser;
 const periodNames={daily:'Günlük',weekly:'Haftalık',monthly:'Aylık'};
 const fmt=(date:string,options:Intl.DateTimeFormatOptions={day:'numeric',month:'long'})=>new Date(date).toLocaleDateString('tr-TR',{...options,timeZone:'Europe/Istanbul'});
@@ -36,7 +38,7 @@ const menu=[
  {id:'community',label:'Topluluk'},
  {id:'you',label:'Sen'},
 ] as const;
-function mainSection(view:View){return view==='tarot'?'tarot':['profile','you','chart','world'].includes(view)?'you':['community','experts','producer','admin'].includes(view)?'community':view==='friends'?'friends':'discover';}
+function mainSection(view:View){return view==='tarot'?'tarot':['profile','you','chart','world','reading'].includes(view)?'you':['community','experts','producer','admin'].includes(view)?'community':view==='friends'?'friends':'discover';}
 
 function SectionNav({view,mobile=false}:{view:View;mobile?:boolean}) {
  return <nav className={mobile?'bottom-nav':'header-nav'} aria-label={mobile?'Alt menü':'Ana menü'}>
@@ -67,7 +69,7 @@ useEffect(()=>{
  void Promise.all([api<Expert[]>('experts'),api<Article[]>('articles')]).then(([people,posts])=>{if(live){setExperts(people);setArticles(posts);}}).catch(e=>{if(live)setExpertError(message(e));}).finally(()=>{if(live)setExpertLoading(false);});
  return()=>{live=false;};
 },[user]);
-useEffect(()=>{const context=(document as Document&{modelContext?:{registerTool:(tool:unknown,options:unknown)=>void}}).modelContext;if(!context?.registerTool)return;const controller=new AbortController();try{Promise.resolve(context.registerTool({name:'navigate_astral',title:'Astral bölümünü aç',description:'Ana sayfa, arkadaşlar, topluluk, kişisel harita, astrokartografi veya tarot bölümünü açar. Kayıt veya başvuru oluşturmaz.',inputSchema:{type:'object',properties:{section:{type:'string',enum:['discover','friends','community','you','astrology','chart','world','tarot','experts']}},required:['section'],additionalProperties:false},annotations:{readOnlyHint:false},execute(input:unknown){const v=input as {section:string};if(!v||!['discover','friends','community','you','astrology','chart','world','tarot','experts'].includes(v.section))throw new Error('Geçersiz bölüm');go(v.section as View);return {section:v.section}}},{signal:controller.signal})).catch(()=>{})}catch{}return()=>controller.abort()},[go]);
+useEffect(()=>{const context=(document as Document&{modelContext?:{registerTool:(tool:unknown,options:unknown)=>void}}).modelContext;if(!context?.registerTool)return;const controller=new AbortController();try{Promise.resolve(context.registerTool({name:'navigate_astral',title:'Astral bölümünü aç',description:'Ana sayfa, arkadaşlar, topluluk, kişisel harita, astrokartografi, yaşam rehberi veya tarot bölümünü açar. Kayıt veya başvuru oluşturmaz.',inputSchema:{type:'object',properties:{section:{type:'string',enum:['discover','friends','community','you','astrology','chart','world','reading','tarot','experts']}},required:['section'],additionalProperties:false},annotations:{readOnlyHint:false},execute(input:unknown){const v=input as {section:string};if(!v||!['discover','friends','community','you','astrology','chart','world','reading','tarot','experts'].includes(v.section))throw new Error('Geçersiz bölüm');go(v.section as View);return {section:v.section}}},{signal:controller.signal})).catch(()=>{})}catch{}return()=>controller.abort()},[go]);
 async function saveProfile(p:Profile){await api('profile','PUT',p);setProfile(p);setBirthDraft(p);toast.success('Doğum profilin kaydedildi.');}
 function setupSocial(){go('profile')}
 async function deleteAccount(){await api('profile','DELETE');setProfile(null);setBirthDraft(null);setSocial(null);setApplication(null);void refreshExperts();}
@@ -75,6 +77,7 @@ const periodControls=<PeriodTabs period={period} onChange={setPeriod}/>;
 return <><Toaster theme="dark" richColors position="bottom-right"/><a href="#main-content" className="skip-link" onClick={e=>{e.preventDefault();document.getElementById('main-content')?.focus();}}>İçeriğe geç</a><header className="site-header"><button className="brand" onClick={()=>go('discover')} aria-label="Astral ana sayfa"><Sparkles size={27} strokeWidth={1.2}/>astral<span className="brand-star">✦</span></button><SectionNav view={view}/><div className="header-actions"><button className="button text header-producer" onClick={()=>user?go('producer'):setAuth('producer')}>{application?'Üretici paneli':'Üretici ol'}</button>{admin&&<button className="icon-button" title="Metealp yönetim paneli" aria-label="Yönetim paneli" onClick={()=>go('admin')}><ShieldCheck size={20}/></button>}<button className="button" onClick={()=>user?go('profile'):setAuth('login')}><UserRound size={15}/>{user?'Hesabım':'Giriş yap'}</button>{!user&&<button className="button primary header-register" onClick={()=>setAuth('register')}>Kayıt ol</button>}</div></header>
 <main className="page" id="main-content" ref={mainRef} tabIndex={-1}>
 {view==='discover'&&<Home sky={sky} profile={birthDraft||profile} period={period} onPeriod={setPeriod} onNavigate={v=>go(v as View)} busy={skyBusy} error={skyError} updatedAt={skyUpdatedAt} current={skyCurrent} onRetry={retrySky}/>}
+{view==='reading'&&(accountLoading?<Loading/>:accountError?<ErrorBox error={accountError} retry={refreshAccount}/>:<LifeReading profile={birthDraft||profile} userId={user?.id} saved={!!profile&&(!birthDraft||JSON.stringify(profile)===JSON.stringify(birthDraft))} onAuth={()=>setAuth('login')}/>)}
 {view==='friends'&&(accountLoading?<Loading/>:accountError?<ErrorBox error={accountError} retry={refreshAccount}/>:<Friends profile={birthDraft||profile} sky={sky} signedIn={!!user} social={social} onAuth={()=>setAuth('login')} onSetup={setupSocial}/>)}
 {view==='community'&&<Community experts={experts} expertsLoading={expertLoading} expertsError={expertError} onProducer={()=>user?go('producer'):setAuth('producer')} signedIn={!!user} socialReady={!!social} onAuth={()=>setAuth('login')} onSetup={setupSocial}/>}
 {view==='you'&&(accountLoading?<Loading/>:accountError?<ErrorBox error={accountError} retry={refreshAccount}/>:<You key={youTab} user={user} admin={admin} profile={birthDraft||profile} social={social} initialTab={youTab} onAuth={()=>setAuth('register')} onSave={saveProfile} onDraft={setBirthDraft} onSocialSaved={setSocial} onNavigate={v=>go(v as View)} onDelete={deleteAccount} onMethod={()=>setInfo('method')} tarotArchive={<SavedTarot onTarot={()=>go('tarot')}/>}/>)}

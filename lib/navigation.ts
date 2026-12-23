@@ -1,4 +1,4 @@
-export const views=['friends','community','you','discover','astrology','chart','world','tarot','experts','profile','producer','admin'] as const;
+export const views=['friends','community','you','discover','astrology','chart','world','reading','tarot','experts','profile','producer','admin'] as const;
 export type View=typeof views[number];
 
 export function viewFromHash(hash: string): View | null {

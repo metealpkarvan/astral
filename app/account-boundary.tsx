@@ -66,6 +66,7 @@ function CleanWelcome(){
         <Link className="button" href="/sign-up">HESAP OLUŞTUR</Link>
       </div>
       <a className="editorial-link welcome-explore" href="#discover">Hesap oluşturmadan keşfet</a>
+      <a className="editorial-link welcome-explore" href="#reading">Yaşam rehberini oluştur ↗</a>
     </section>
   </main>;
 }

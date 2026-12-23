@@ -15,3 +15,9 @@ export const authBrowserSessions=pgTable('auth_browser_sessions',{tokenHash:text
 export const authLoginAttempts=pgTable('auth_login_attempts',{tokenHash:text('token_hash').primaryKey(),startedAt:text('started_at').notNull(),previousSessionId:text('previous_session_id'),expiresAt:text('expires_at').notNull()},t=>[index('idx_auth_attempt_expiry').on(t.expiresAt)]);
 
 export const tarotSessions=pgTable('tarot_sessions',{id:text('id').primaryKey(),userId:text('user_id').notNull(),dayKey:text('day_key').notNull(),deck:text('deck').notNull(),count:integer('count').notNull(),topic:text('topic').notNull(),intention:text('intention').notNull(),readingId:text('reading_id'),createdAt:text('created_at').notNull()},t=>[uniqueIndex('idx_tarot_daily_spread').on(t.userId,t.dayKey,t.count)]);
+export const letterSubscriptions = pgTable('letter_subscriptions',{
+  userId:text('user_id').primaryKey().references(()=>profiles.userId,{onDelete:'cascade'}),
+  frequency:text('frequency').notNull(),
+  lastPeriod:text('last_period'),
+  email:text('email').notNull(),
+});

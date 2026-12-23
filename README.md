@@ -16,6 +16,16 @@ Astroloji, doğum haritası, tarot ve arkadaş uyumu için Türkçe bir web uygu
 
 Astrolojik ve tarot yorumları sembolik kişisel keşif içindir; kesin tahmin değildir.
 
+## Yaşam Rehberi
+
+`/#reading` kayıtlı profili açar. Misafirler tek seferlik hesaplama yapabilir veya bilgilerini cihazda saklayabilir. Vedik dönemler yaklaşık Lahiri farkı ve 365,25 günlük Vimşottari yılıyla hesaplanır. Jüpiter ve Satürn için ay ortası örnekleri kullanılır. Altı yıllık tablo ile yedi sistemin ortak temaları Astral’in sembolik yorum kurallarını kullanır.
+
+Soru eşleştirme, PDF, paylaşım kartı ve mektup önizlemesi yerel olarak çalışır. İsteğe bağlı hizmetler için sunucu ayarları aşağıdadır.
+
+- Mektuplar için `npm run db:migrate`, `RESEND_API_KEY`, doğrulanmış `ASTRAL_FROM` ve `CRON_SECRET` gerekir. Vercel günlük denetimi haftanın ve ayın son gününde ilgili abonelere gönderim yapar.
+- Hesapla giriş yapanların isteğe bağlı sohbeti için `AI_GATEWAY_API_KEY` ve `ASTRAL_CHAT_MODEL` gerekir. Model adı sağlayıcı önekiyle birlikte girilir.
+- İsteğe bağlı destek bağlantısı `NEXT_PUBLIC_SUPPORT_URL` ile tanımlanır.
+
 ## Teknolojiler
 
 Next.js, React, TypeScript, Clerk, PostgreSQL, Drizzle, Astronomy Engine ve Luxon.
