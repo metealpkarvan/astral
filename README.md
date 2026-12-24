@@ -16,6 +16,14 @@ Astroloji, doğum haritası, tarot ve arkadaş uyumu için Türkçe bir web uygu
 
 Astrolojik ve tarot yorumları sembolik kişisel keşif içindir; kesin tahmin değildir.
 
+## Gökyüzü takvimi
+
+Ana sayfadaki takvim Türkiye saatine göre yenilenir. Astronomy Engine ile Ay'ın dört ana evresi, tutulmaların küresel maksimumu, Güneş'in burç değişimleri ve Merkür'den Satürn'e kadar gezegenlerin geri hareket sınırları hesaplanır. Tutulma ile çakışan Ay evresi ayrıca gösterilmez. Tarihler yaklaşık değerlerdir.
+
+Yorumda olay anının tropikal boylamı, yükselene göre bütün burç evi ve doğum haritasındaki en yakın ana açı (3° sınırla) kullanılır. Saat yoksa odak Güneş burcuna göre seçilir, doğum Ayı ve evler dışarıda kalır.
+
+`/api/gokyuzu.ics` önemli olayları geçen aydan başlayarak gelecek 12 ayı kapsayacak şekilde sunar. Abonelik takviminde kişisel bilgi bulunmaz. Kişisel yorum, olay bağlantısı açıldığında Astral içinde hesaplanır.
+
 ## Yaşam Rehberi
 
 `/#reading` kayıtlı profili açar. Misafirler tek seferlik hesaplama yapabilir veya bilgilerini cihazda saklayabilir. Vedik dönemler yaklaşık Lahiri farkı ve 365,25 günlük Vimşottari yılıyla hesaplanır. Jüpiter ve Satürn için ay ortası örnekleri kullanılır. Altı yıllık tablo ile yedi sistemin ortak temaları Astral’in sembolik yorum kurallarını kullanır.

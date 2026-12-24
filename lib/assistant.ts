@@ -1,4 +1,5 @@
 import * as A from 'astronomy-engine';
+import {eventRange,eventTime,isMajor} from './sky-events';
 import { DateTime } from 'luxon';
 import { z } from 'zod';
 import { aspectsFor, planets, positionsAt, signs, skyFor, zodiac, type Chart, type Sky } from './astrology';
@@ -16,6 +17,7 @@ const aspect = z.enum(['kavuşum', 'altmışlık', 'kare', 'üçgen', 'karşıt'
 
 export const assistantTopicKind = z.enum([
   'life',
+  'event',
   'tarot',
   'compatibility',
   'home',
@@ -150,6 +152,7 @@ export function skyContext(
       transitEv: transitHouse(sky.moon.sign),
     },
     yaklasanAyEvreleri: upcomingQuarters(effectiveNow),
+    onemliOlaylar: eventRange(effectiveNow.getTime()).filter(e=>isMajor(e)&&e.at>=effectiveNow.getTime()-7*86400000).slice(0,9).map(e=>[eventTime(e.at).toFormat('yyyy-MM-dd HH:mm'),e.title,signs[e.sign].name,transitHouse(e.sign)]),
     gokyuzuAcilari: liveAspects.map((a) => [a.a, a.b, a.name, `${a.orb.toFixed(1)}°`]),
     harita: chart
       ? {
@@ -229,6 +232,11 @@ export function prompts(sky: Sky, chart: Chart | null, page: number) {
 }
 
 const byTopic: Record<AssistantTopic['kind'], string[]> = {
+  event: [
+    'Bu olay haritamda hangi konuyu öne çıkarıyor?',
+    'Bu dönemin ilişkilerime nasıl bir yansıması olabilir?',
+    'Bu gökyüzü olayını günlük hayatımda nasıl değerlendirebilirim?',
+  ],
   life: [
     'Bu dönemi günlük hayatımda nasıl değerlendirebilirim?',
     'Önümdeki geçişlerde en çok neye dikkat etmeliyim?',

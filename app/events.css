@@ -1,0 +1,183 @@
+.astro-events {
+  --accent: #dfc797;
+  margin: 16px 0 0;
+  border-block: 1px solid #383630;
+  scroll-margin-top: calc(90px + var(--app-safe-top));
+  font-size: 15px;
+  color: #efede7;
+}
+.astro-events button {
+  color: inherit;
+  cursor: pointer;
+}
+.astro-events .astro-feature,
+.astro-row,
+.astro-month {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 14px;
+  text-align: left;
+}
+.astro-feature {
+  min-height: 76px;
+  padding: 12px 0;
+}
+.astro-feature span {
+  flex: 1;
+}
+.astro-feature .turn {
+  transform: rotate(180deg);
+}
+.astro-feature > svg {
+  flex: none;
+  color: var(--accent);
+}
+.astro-disc {
+  width: 48px;
+  height: 48px;
+}
+.astro-events small {
+  font:
+    11px/1.5 ui-monospace,
+    monospace;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.astro-feature strong,
+.astro-month strong {
+  display: block;
+  font:
+    normal 24px/1.18 Georgia,
+    'Times New Roman',
+    serif;
+  letter-spacing: -0.02em;
+  margin-top: 4px;
+  text-wrap: balance;
+}
+.astro-open {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 30px;
+  padding: 12px 0 22px;
+}
+.astro-open article {
+  padding-top: 2px;
+}
+.astro-open article > p {
+  line-height: 1.65;
+  font-size: 17px;
+  margin: 10px 0;
+  color: #f1efeb;
+}
+.astro-open article > a,
+.astro-events .astro-today,
+.astro-events .astro-copy,
+.astro-events summary {
+  font-size: 14px;
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 0;
+  min-height: 42px;
+  overflow-wrap: anywhere;
+}
+.astro-events summary {
+  cursor: pointer;
+  color: #c5c2bd;
+  display: list-item;
+}
+.astro-cal {
+  min-width: 0;
+}
+.astro-cal p,
+.astro-events details p {
+  font-size: 14px;
+  color: #b9b6b0;
+  line-height: 1.6;
+  margin: 7px 0 10px;
+}
+.astro-month {
+  justify-content: space-between;
+  margin: 8px 0;
+}
+.astro-month button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #383736;
+}
+.astro-month strong {
+  font-size: 21px;
+  margin: 0;
+}
+.astro-row {
+  min-height: 46px;
+  padding: 9px 0;
+  border-top: 1px solid #323232;
+  line-height: 1.35;
+}
+.astro-row time {
+  font: 12px monospace;
+  min-width: 49px;
+  color: #c5bfb3;
+}
+.astro-row span {
+  flex: 1;
+}
+.astro-row:hover,
+.astro-row[aria-pressed='true'],
+.astro-row[aria-pressed='true'] time {
+  color: var(--accent);
+}
+.astro-row[aria-pressed='true'] span {
+  font-weight: 600;
+}
+.astro-sync {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  background: #ebe4d6;
+  color: #171612;
+  padding: 13px 6px;
+  margin: 22px 0 12px;
+  font-size: 15px;
+}
+.astro-events .orbit-discuss {
+  margin: 10px 0;
+}
+.astro-feature:hover strong {
+  color: var(--accent);
+}
+@media (max-width: 700px) {
+  .astro-open {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  .astro-cal {
+    padding-top: 18px;
+    border-top: 1px solid #34322e;
+  }
+  .astro-feature strong {
+    font-size: 20px;
+  }
+  .astro-events small {
+    font-size: 10px;
+    letter-spacing: 0.025em;
+  }
+  .astro-disc {
+    width: 41px;
+    height: 41px;
+  }
+  .astro-events .astro-feature,
+  .astro-row {
+    gap: 10px;
+  }
+  .astro-open article > p {
+    font-size: 16px;
+  }
+}

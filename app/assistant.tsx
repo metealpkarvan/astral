@@ -325,7 +325,9 @@ function Chat({
           adult: true,
           history: history.slice(-6).map(({ q, a }) => ({ q, a: a.slice(0, 2200) })),
           chart: chart ? chartSummary(chart, currentSky(new Date())) : null,
-          topic: topic ?? null,
+          topic: !chart && topic?.kind==='event'
+            ? {...topic,summary:topic.summary.split('\nKişisel bölüm')[0]}
+            : topic ?? null,
         },
         controller.signal,
       );
