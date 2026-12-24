@@ -4,12 +4,20 @@ import { ArrowUp, ArrowUpRight, RefreshCw, Square, Trash2, X } from 'lucide-reac
 import { DateTime } from 'luxon';
 import { api } from '@/lib/api-client';
 import { calculateChart, signs, type Profile, type Chart } from '@/lib/astrology';
-import { chartSummary, currentSky, prompts } from '@/lib/assistant';
+import { chartSummary, currentSky, prompts, topicPrompts, type AssistantTopic } from '@/lib/assistant';
+import type { AssistantLaunchPayload } from '@/lib/assistant-bridge';
 import { ageAt } from '@/lib/life-timeline';
 
 type Side = 'left' | 'right';
 type Spot = { side: Side; ratio: number };
 type Msg = { q: string; a: string };
+
+function parseLaunchDetail(detail: unknown): AssistantLaunchPayload {
+  if (typeof detail === 'string') return { question: detail };
+  if (detail && typeof detail === 'object') return detail as AssistantLaunchPayload;
+  return {};
+}
+
 function Star() {
   return (
     <svg width="36" height="36" viewBox="0 0 48 48" fill="none" aria-hidden="true">
@@ -25,6 +33,7 @@ function Star() {
     </svg>
   );
 }
+
 function Launcher({ show }: { show: () => void }) {
   const button = useRef<HTMLButtonElement>(null);
   const drag = useRef<{
@@ -154,12 +163,15 @@ function Launcher({ show }: { show: () => void }) {
 export function Assistant({ profile, signedIn }: { profile: Profile | null; signedIn: boolean }) {
   const [open, setOpen] = useState<boolean | null>(null);
   const [intro, setIntro] = useState('');
+  const [topic, setTopic] = useState<AssistantTopic | null>(null);
   const [personal, setPersonal] = useState(true);
 
   const show = () => setOpen(true);
   useEffect(() => {
     function launch(event: Event) {
-      setIntro((event as CustomEvent<string>).detail || '');
+      const payload = parseLaunchDetail((event as CustomEvent<unknown>).detail);
+      setIntro(payload.question || '');
+      if ('topic' in payload) setTopic(payload.topic ?? null);
       setOpen(true);
     }
     window.addEventListener('astral:ask', launch);
@@ -184,6 +196,8 @@ export function Assistant({ profile, signedIn }: { profile: Profile | null; sign
           canUseChart={!!chart}
           toggle={() => setPersonal((v) => !v)}
           profile={profile}
+          topic={topic}
+          clearTopic={() => setTopic(null)}
         />
       )}
     </>
@@ -199,8 +213,22 @@ type ChatProps = {
   canUseChart: boolean;
   toggle: () => void;
   profile: Profile | null;
+  topic: AssistantTopic | null;
+  clearTopic: () => void;
 };
-function Chat({ open, close, initial, signedIn, chart, canUseChart, toggle, profile }: ChatProps) {
+
+function Chat({
+  open,
+  close,
+  initial,
+  signedIn,
+  chart,
+  canUseChart,
+  toggle,
+  profile,
+  topic,
+  clearTopic,
+}: ChatProps) {
   const [adult, confirm] = useState(false);
   const panel = useRef<HTMLDialogElement>(null);
   const log = useRef<HTMLDivElement>(null);
@@ -245,8 +273,11 @@ function Chat({ open, close, initial, signedIn, chart, canUseChart, toggle, prof
   }, [open]);
   useEffect(() => {
     function changeDraft(e: Event) {
-      const q = (e as CustomEvent<string>).detail;
-      if (q) setDraft(q);
+      const payload = parseLaunchDetail((e as CustomEvent<unknown>).detail);
+      if (typeof payload.question === 'string' && payload.question) setDraft(payload.question);
+      setPage(0);
+      setError('');
+      requestAnimationFrame(() => field.current?.focus());
     }
     window.addEventListener('astral:ask', changeDraft);
     return () => window.removeEventListener('astral:ask', changeDraft);
@@ -292,8 +323,9 @@ function Chat({ open, close, initial, signedIn, chart, canUseChart, toggle, prof
         {
           question: q,
           adult: true,
-          history: history.slice(-3).map(({ q, a }) => ({ q, a: a.slice(0, 1200) })),
+          history: history.slice(-6).map(({ q, a }) => ({ q, a: a.slice(0, 2200) })),
           chart: chart ? chartSummary(chart, currentSky(new Date())) : null,
+          topic: topic ?? null,
         },
         controller.signal,
       );
@@ -312,6 +344,8 @@ function Chat({ open, close, initial, signedIn, chart, canUseChart, toggle, prof
   }
   const date = DateTime.fromJSDate(now, { zone: 'Europe/Istanbul' }).setLocale('tr').toFormat('d MMMM');
   const empty = !history.length && !pending;
+  const activePrompts =
+    topic && page % 3 === 0 ? topicPrompts(topic) : prompts(sky, chart, topic ? page - 1 : page);
   return (
     <dialog
       ref={panel}
@@ -343,17 +377,27 @@ function Chat({ open, close, initial, signedIn, chart, canUseChart, toggle, prof
             <X size={22} />
           </button>
         </header>
+        {topic && (
+          <div className="orbit-context" role="note">
+            <span>
+              <strong>Bağlam:</strong> {topic.title}
+            </span>
+            <button type="button" onClick={clearTopic} aria-label="Bağlamı kaldır">
+              <X size={15} />
+            </button>
+          </div>
+        )}
         <div className="orbit-log" ref={log} role="log" aria-live="polite">
           {empty && (
             <div className="orbit-start">
               <div className="orbit-moon">
                 {sky.moon.name} · Ay {signs[sky.moon.sign].name} burcunda
               </div>
-              <h3>Bugün aklında ne var?</h3>
+              <h3>{topic ? 'Bu konuyu birlikte açalım.' : 'Bugün aklında ne var?'}</h3>
               {eligible && (
                 <>
                   <div className="orbit-suggestions">
-                    {prompts(sky, chart, page).map((q) => (
+                    {activePrompts.map((q) => (
                       <button
                         key={q}
                         onClick={() => {
@@ -414,8 +458,10 @@ function Chat({ open, close, initial, signedIn, chart, canUseChart, toggle, prof
             {confirming ? (
               <div className="orbit-confirm">
                 <p>
-                  Sorun, son üç mesajlaşman{chart ? ' ve haritandaki burç, ev ve açı bilgileri' : ''} Google
-                  Gemini’ye iletilir. Kişisel veya hassas bilgi yazma.
+                  Sorun, son altı mesajlaşman
+                  {chart ? ', haritandaki burç, derece, ev ve açı bilgileri' : ''}
+                  {topic ? ' ve seçtiğin bölüm özeti' : ''} Google Gemini’ye iletilir. Kişisel veya hassas
+                  bilgi yazma.
                 </p>
                 <button onClick={() => void send(true)}>18 yaşımı doldurdum, gönder</button>
                 <button className="orbit-link" onClick={() => setConfirming(false)}>
@@ -433,9 +479,9 @@ function Chat({ open, close, initial, signedIn, chart, canUseChart, toggle, prof
                   <textarea
                     ref={field}
                     rows={2}
-                    maxLength={600}
+                    maxLength={800}
                     disabled={!!pending}
-                    placeholder="Bir soru yaz…"
+                    placeholder={topic ? 'Bu konu hakkında bir soru yaz…' : 'Bir soru yaz…'}
                     aria-label="Astroloji sorusu"
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}

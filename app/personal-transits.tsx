@@ -1,5 +1,6 @@
 'use client';
 import { personalFocus, personalTransits } from '@/lib/transits';
+import { openAssistant, transitsTopic } from '@/lib/assistant-bridge';
 import type { Chart, Profile, Sky } from '@/lib/astrology';
 import { useSky } from './use-sky';
 
@@ -18,6 +19,7 @@ export function PersonalTransits({ chart, initialSky, relationship }: {
     <h3 className="serif space-top" style={{ fontSize: 27 }}>Gökyüzü ve kişisel haritan</h3>
     {error && <p className="notice" role="status">{error} Son yüklenen günlük hesap gösteriliyor. <button className="editorial-link" onClick={retry} disabled={busy}>Yeniden dene ↗</button></p>}
     <p className="natal-copy">{personalFocus(chart, sky)}</p>
+    <button type="button" className="orbit-discuss" onClick={() => openAssistant({ topic: transitsTopic(chart, sky) })}>Bugünkü transitleri asistanla tartış ↗</button>
     {relationship && relationship !== 'unspecified' && <p className="notice">
       {['single', 'no_relationship', 'platonic'].includes(relationship)
         ? 'İlişkiler için düşünme odağın: Yakınlık kurarken hangi ihtiyaçlarımı açıkça ifade etmek istiyorum?'

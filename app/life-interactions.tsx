@@ -4,6 +4,7 @@ import { api } from '@/lib/api-client';
 import { answerReading, letter } from '@/lib/life-guide';
 import { range, topics, type Reading } from '@/lib/life-timeline';
 import { signs } from '@/lib/astrology';
+import { lifeSummaryTopic, openAssistant } from '@/lib/assistant-bridge';
 import { toast } from 'sonner';
 
 type Frequency = 'week' | 'month' | 'off';
@@ -163,7 +164,18 @@ export function Ask({
       <p>
         Bir yıl veya merak ettiğin konuyu yaz. Yanıtlar rehberindeki dönemlerden ve doğum haritandan gelir.
       </p>
-      <button className="life-link" type="button" onClick={()=>window.dispatchEvent(new CustomEvent('astral:ask',{detail:text}))}>Kişisel astrologla sohbet et ↗</button>
+      <button
+        className="orbit-discuss"
+        type="button"
+        onClick={() =>
+          openAssistant({
+            question: text.trim() || undefined,
+            topic: lifeSummaryTopic(r, visible),
+          })
+        }
+      >
+        Rehberini kişisel astrologla tartış ↗
+      </button>
       {signedIn && config?.chat && (
         <label className="life-check">
           <input type="checkbox" checked={external} onChange={(e) => setExternal(e.target.checked)} />
@@ -187,6 +199,22 @@ export function Ask({
           <div className="life-row" key={i}>
             <h4>{q}</h4>
             <p>{a}</p>
+            <button
+              type="button"
+              className="orbit-discuss"
+              onClick={() =>
+                openAssistant({
+                  question: q,
+                  topic: lifeSummaryTopic(r, visible, {
+                    title: 'Yaşam Rehberi · Soru',
+                    focus: q,
+                    localAnswer: a,
+                  }),
+                })
+              }
+            >
+              Bunu asistanla tartış ↗
+            </button>
           </div>
         ))}
       </div>
@@ -207,17 +235,33 @@ export function Ask({
           {busy ? 'Yanıt hazırlanıyor…' : 'Sor ↗'}
         </button>
       </form>
-      {busy ? (
-        <button className="life-link" onClick={() => pending.current?.abort()}>
-          Durdur
+      <div className="orbit-discuss-row">
+        <button
+          type="button"
+          className="orbit-discuss"
+          onClick={() =>
+            openAssistant({
+              question: text.trim() || undefined,
+              topic: lifeSummaryTopic(r, visible, {
+                localAnswer: text.trim() ? answerReading(r, text.trim(), visible) : undefined,
+              }),
+            })
+          }
+        >
+          Asistana sor ↗
         </button>
-      ) : (
-        messages.length > 0 && (
-          <button className="life-link" onClick={() => setMessages([])}>
-            Sohbeti temizle
+        {busy ? (
+          <button className="life-link" onClick={() => pending.current?.abort()}>
+            Durdur
           </button>
-        )
-      )}
+        ) : (
+          messages.length > 0 && (
+            <button className="life-link" onClick={() => setMessages([])}>
+              Sohbeti temizle
+            </button>
+          )
+        )}
+      </div>
     </>
   );
 }

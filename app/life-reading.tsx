@@ -22,6 +22,13 @@ import { ProfileForm } from './forms';
 import { ChartWheel } from './chart-wheel';
 import { LifeChart, TimelinePlot } from './life-charts';
 import { Letters, Ask } from './life-interactions';
+import {
+  lifeAreaTopic,
+  lifePeriodTopic,
+  lifeSummaryTopic,
+  lifeSystemsTopic,
+  openAssistant,
+} from '@/lib/assistant-bridge';
 import { toast } from 'sonner';
 
 type Props = { onActiveProfile:(profile:Profile|null)=>void; profile: Profile | null; userId?: string; saved: boolean; onAuth: () => void };
@@ -381,9 +388,18 @@ function Report({
                 onClick={() => go(7)}
               />
             </div>
-            <button className="life-link" onClick={() => ask('')}>
-              Rehberine bir soru sor ↗
-            </button>
+            <div className="orbit-discuss-row">
+              <button className="life-link" onClick={() => ask('')}>
+                Rehberine bir soru sor ↗
+              </button>
+              <button
+                type="button"
+                className="orbit-discuss"
+                onClick={() => openAssistant({ topic: lifeSummaryTopic(r, visible) })}
+              >
+                Asistanla tartış ↗
+              </button>
+            </div>
           </>
         )}
         {r.chart.unknownTime && (
@@ -424,14 +440,14 @@ function Report({
             )}
           </>
         )}
-        {tab === 1 && <Past p={p} r={r} owner={owner} ask={ask} />}
+        {tab === 1 && <Past p={p} r={r} owner={owner} visible={visible} ask={ask} />}
         {tab === 2 && (
           <div>
             {matches.length === 0 && (
               <p>Bu başlık için çizelgenin kapsadığı yıllarda yeni bir dönem bulunmuyor.</p>
             )}
             {matches.map((w) => (
-              <Forecast key={w.source + w.start + w.topic + w.text} w={w} p={p} r={r} ask={ask} />
+              <Forecast key={w.source + w.start + w.topic + w.text} w={w} p={p} r={r} visible={visible} ask={ask} />
             ))}
           </div>
         )}
@@ -475,6 +491,13 @@ function Report({
                   <p>
                     <b>Sana uygun bir adım</b> · {topics[i][2]}
                   </p>
+                  <button
+                    type="button"
+                    className="orbit-discuss"
+                    onClick={() => openAssistant({ topic: lifeAreaTopic(topics[i][0], a) })}
+                  >
+                    Bu alanı asistanla tartış ↗
+                  </button>
                 </details>
               );
             })}
@@ -484,6 +507,22 @@ function Report({
             <details key={q}>
               <summary>{q}</summary>
               <p>{a}</p>
+              <button
+                type="button"
+                className="orbit-discuss"
+                onClick={() =>
+                  openAssistant({
+                    question: q,
+                    topic: lifeSummaryTopic(r, visible, {
+                      title: 'Yaşam Rehberi · ' + q.slice(0, 48),
+                      focus: q,
+                      localAnswer: a,
+                    }),
+                  })
+                }
+              >
+                Bu soruyu asistanla tartış ↗
+              </button>
             </details>
           ))}
         {tab === 7 && (
@@ -528,6 +567,13 @@ function Report({
                 ))}
               </details>
             ))}
+            <button
+              type="button"
+              className="orbit-discuss"
+              onClick={() => openAssistant({ topic: lifeSystemsTopic(data) })}
+            >
+              Bu karşılaştırmayı asistanla tartış ↗
+            </button>
           </>
         )}
         {tab === 8 && (
@@ -615,8 +661,21 @@ function Jump({
     </button>
   );
 }
-function Forecast({ w, p, r, ask }: { w: Window; p: Profile; r: Reading; ask: (q: string) => void }) {
+function Forecast({
+  w,
+  p,
+  r,
+  visible,
+  ask,
+}: {
+  w: Window;
+  p: Profile;
+  r: Reading;
+  visible: number[];
+  ask: (q: string) => void;
+}) {
   const start = Math.max(r.now, w.start);
+  const label = topics[w.topic][0];
   return (
     <details>
       <summary>
@@ -624,20 +683,46 @@ function Forecast({ w, p, r, ask }: { w: Window; p: Profile; r: Reading; ask: (q
           {w.start <= r.now ? 'Şu an · ' : ''}
           {range(w)} · {ageAt(p, start)} yaş
         </small>
-        {topics[w.topic][0]} · {w.kind}
+        {label} · {w.kind}
       </summary>
       <p>{w.text}</p>
       <small>{w.source}</small>
-      <button
-        className="life-link"
-        onClick={() => ask(DateTime.fromMillis(start, { zone }).year + ' ' + topics[w.topic][0])}
-      >
-        Bu dönemi sor ↗
-      </button>
+      <div className="orbit-discuss-row">
+        <button
+          className="life-link"
+          onClick={() => ask(DateTime.fromMillis(start, { zone }).year + ' ' + label)}
+        >
+          Bu dönemi sor ↗
+        </button>
+        <button
+          type="button"
+          className="orbit-discuss"
+          onClick={() =>
+            openAssistant({
+              question: DateTime.fromMillis(start, { zone }).year + ' ' + label + ' dönemimi değerlendirir misin?',
+              topic: lifePeriodTopic(label, range(w), w.source, w.text, r, visible),
+            })
+          }
+        >
+          Asistanla tartış ↗
+        </button>
+      </div>
     </details>
   );
 }
-function Past({ p, r, owner, ask }: { p: Profile; r: Reading; owner?: string; ask: (q: string) => void }) {
+function Past({
+  p,
+  r,
+  owner,
+  visible,
+  ask,
+}: {
+  p: Profile;
+  r: Reading;
+  owner?: string;
+  visible: number[];
+  ask: (q: string) => void;
+}) {
   const key = tickKey(p, r.birth, owner);
   const [checked, setChecked] = useState<string[]>(() => {
     try {
@@ -708,14 +793,28 @@ function Past({ p, r, owner, ask }: { p: Profile; r: Reading; owner?: string; as
                   </label>
                   <p>{e.text}</p>
                   <small>{e.source}</small>
-                  <button
-                    className="life-link"
-                    onClick={() =>
-                      ask(DateTime.fromMillis(e.start, { zone }).year + ' yılında ne öne çıktı?')
-                    }
-                  >
-                    O yılı sor ↗
-                  </button>
+                  <div className="orbit-discuss-row">
+                    <button
+                      className="life-link"
+                      onClick={() =>
+                        ask(DateTime.fromMillis(e.start, { zone }).year + ' yılında ne öne çıktı?')
+                      }
+                    >
+                      O yılı sor ↗
+                    </button>
+                    <button
+                      type="button"
+                      className="orbit-discuss"
+                      onClick={() =>
+                        openAssistant({
+                          question: DateTime.fromMillis(e.start, { zone }).year + ' dönemimi benimle yorumlar mısın?',
+                          topic: lifePeriodTopic(e.title, range(e), e.source, e.text, r, visible),
+                        })
+                      }
+                    >
+                      Asistanla tartış ↗
+                    </button>
+                  </div>
                 </div>
               );
             })}
