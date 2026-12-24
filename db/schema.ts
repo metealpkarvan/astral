@@ -21,3 +21,9 @@ export const letterSubscriptions = pgTable('letter_subscriptions',{
   lastPeriod:text('last_period'),
   email:text('email').notNull(),
 });
+
+export const assistantUsage = pgTable('assistant_usage', {
+  bucket: text('bucket').primaryKey(),
+  day: text('day').notNull(),
+  count: integer('count').notNull(),
+}, t => [index('assistant_usage_day').on(t.day)]);

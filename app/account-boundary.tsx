@@ -10,6 +10,7 @@ import {viewFromHash} from '@/lib/navigation';
 import {AuthWaiting} from './auth-waiting';
 import {useViewHash} from './use-navigation';
 
+const WelcomeAssistant = dynamic(() => import('./assistant').then(m=>m.Assistant),{ssr:false});
 const Astral = dynamic(() => import('./astral'), {
   loading: () => <main className="auth-screen"><p role="status">Astral açılıyor…</p></main>,
 });
@@ -68,6 +69,7 @@ function CleanWelcome(){
       <a className="editorial-link welcome-explore" href="#discover">Hesap oluşturmadan keşfet</a>
       <a className="editorial-link welcome-explore" href="#reading">Yaşam rehberini oluştur ↗</a>
     </section>
+    <WelcomeAssistant profile={null} signedIn={false}/>
   </main>;
 }
 

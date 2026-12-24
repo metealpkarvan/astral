@@ -163,6 +163,7 @@ export function Ask({
       <p>
         Bir yıl veya merak ettiğin konuyu yaz. Yanıtlar rehberindeki dönemlerden ve doğum haritandan gelir.
       </p>
+      <button className="life-link" type="button" onClick={()=>window.dispatchEvent(new CustomEvent('astral:ask',{detail:text}))}>Kişisel astrologla sohbet et ↗</button>
       {signedIn && config?.chat && (
         <label className="life-check">
           <input type="checkbox" checked={external} onChange={(e) => setExternal(e.target.checked)} />

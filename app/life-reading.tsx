@@ -24,7 +24,7 @@ import { LifeChart, TimelinePlot } from './life-charts';
 import { Letters, Ask } from './life-interactions';
 import { toast } from 'sonner';
 
-type Props = { profile: Profile | null; userId?: string; saved: boolean; onAuth: () => void };
+type Props = { onActiveProfile:(profile:Profile|null)=>void; profile: Profile | null; userId?: string; saved: boolean; onAuth: () => void };
 const sections = [
   'Özet',
   'Geçmiş',
@@ -108,6 +108,8 @@ export default function LifeReading(props: Props) {
         : null,
     [person, day],
   );
+  const {onActiveProfile}=props;
+  useEffect(()=>{onActiveProfile(editing?null:person);return()=>onActiveProfile(null)},[editing,onActiveProfile,person]);
   function forget() {
     try {
       if (person && reading) localStorage.removeItem(tickKey(person, reading.birth));
