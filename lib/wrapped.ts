@@ -4,13 +4,14 @@ import { eventRange, eventTime, isMajor, type SkyEvent } from './sky-events';
 
 // One closest natal contact per event, using the same limits as the daily calendar.
 function match(event: SkyEvent, chart: Chart) {
-  const { aspect, focus, house } = eventReading(event, chart);
+  const { aspect, focus, house, personal } = eventReading(event, chart);
   const time = eventTime(event.at);
   const area = house !== null ? house - 1 : (12 + event.sign - chart.positions[0].sign) % 12;
   return {
     event,
     aspect,
     focus,
+    personal,
     area,
     month: time.month - 1,
     date: time.toFormat('d MMMM'),
@@ -20,7 +21,7 @@ function match(event: SkyEvent, chart: Chart) {
 type Match = ReturnType<typeof match>;
 const strongest = (a: Match, b: Match) => b.rank - a.rank || a.event.at - b.event.at;
 
-function topGroup<K>(items: Match[], key: (m: Match) => K) {
+function rankedGroups<K>(items: Match[], key: (m: Match) => K) {
   const groups = new Map<K, Match[]>();
   for (const item of items) {
     const id = key(item);
@@ -28,7 +29,7 @@ function topGroup<K>(items: Match[], key: (m: Match) => K) {
     groups.get(id)!.push(item);
   }
   // Items are already ranked, so a tie goes to the group with the strongest date.
-  return [...groups.values()].sort((a, b) => b.length - a.length)[0];
+  return [...groups.values()].sort((a, b) => b.length - a.length);
 }
 
 const voices: Record<string, [string, string]> = {
@@ -169,16 +170,32 @@ function highlights(all: Match[]) {
 export function buildWrapped(chart: Chart) {
   const all = year(chart, 2026);
   const hits = all.filter((m) => m.aspect);
-  const group = topGroup(hits, (m) => m.aspect!.name);
+  const groups = rankedGroups(hits, (m) => m.aspect!.name);
+  const group = groups[0];
+  const rankings = groups.map((items) => {
+    const point = items[0].aspect!.name;
+    const sign =
+      point === 'Yükselen' && chart.ascendant !== null
+        ? zodiac(chart.ascendant).sign
+        : chart.positions.find((p) => p.name === point)!.sign;
+    return { point, sign: signs[sign].name, theme: voices[point][0], count: items.length, dates: items };
+  });
+  const areas = (items: Match[]) =>
+    rankedGroups(items, (m) => m.area).map((group) => ({
+      title: arcs[group[0].area][0],
+      focus: group[0].focus,
+      count: group.length,
+      peak: group[0].date,
+      reflection: arcs[group[0].area][2],
+      outlook: arcs[group[0].area][1],
+    }));
   const planet = group?.[0].aspect?.name;
   const months = Array.from({ length: 12 }, (_, i) => hits.filter((m) => m.month === i).length);
-  const peak = topGroup(hits.length ? hits : all, (m) => m.month)[0];
+  const peak = rankedGroups(hits.length ? hits : all, (m) => m.month)[0][0];
   const memory = hits[0] ?? all[0];
   const next = year(chart, 2027);
-  const main = topGroup(
-    next.filter((m) => m.aspect).length ? next.filter((m) => m.aspect) : next,
-    (m) => m.area,
-  )[0];
+  const nextHits = next.filter((m) => m.aspect);
+  const futureAreas = areas(nextHits.length ? nextHits : next);
   const [headline, story] = planet ? voices[planet] : [arcs[memory.area][0], arcs[memory.area][2]];
   const peakMonths = [
     ...new Set(
@@ -195,6 +212,8 @@ export function buildWrapped(chart: Chart) {
   }
   return {
     sky,
+    rankings,
+    areas: areas(hits),
     unknown: chart.unknownTime,
     planet,
     headline,
@@ -207,7 +226,12 @@ export function buildWrapped(chart: Chart) {
     total: hits.length,
     scanned: all.length,
     memory: { ...memory, reflection: arcs[memory.area][2] },
-    future: { title: arcs[main.area][0], summary: arcs[main.area][1], dates: highlights(next) },
+    future: {
+      areas: futureAreas,
+      title: futureAreas[0].title,
+      summary: futureAreas[0].outlook,
+      dates: highlights(next),
+    },
   };
 }
 export type WrappedReport = ReturnType<typeof buildWrapped>;

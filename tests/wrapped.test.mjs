@@ -73,3 +73,31 @@ test('Wrapped works as a guest deep link and a login return destination', () => 
   assert.equal(viewFromHash('#wrapped'), 'wrapped');
   assert.equal(authDestination('/#wrapped'), 'wrapped');
 });
+
+test('the leaderboard accounts for each highlighted event exactly once and agrees with the story', () => {
+  const entries = r.rankings.flatMap((row) => row.dates);
+  assert.equal(entries.length, r.total);
+  assert.equal(new Set(entries.map((m) => m.event.id)).size, r.total);
+  assert.equal(r.rankings[0].point, r.planet);
+  assert.equal(r.rankings[0].count, r.count);
+  assert.equal(
+    r.areas.reduce((n, area) => n + area.count, 0),
+    r.total,
+  );
+  for (const [i, row] of r.rankings.entries()) {
+    assert.equal(row.count, row.dates.length);
+    assert.ok(row.sign && row.theme);
+    assert.ok(row.dates.every((m) => m.aspect.name === row.point && m.personal));
+    if (i) {
+      const prev = r.rankings[i - 1];
+      assert.ok(prev.count >= row.count);
+      if (prev.count === row.count) assert.ok(prev.dates[0].rank >= row.dates[0].rank);
+    }
+  }
+  assert.equal(r.future.areas[0].outlook, r.future.summary);
+});
+
+test('unknown hour never introduces lunar or rising placements in the extended rankings', () => {
+  const result = buildWrapped(calculateChart({ ...base, birthTime: null }));
+  assert.ok(result.rankings.every((row) => !['Ay', 'Yükselen'].includes(row.point)));
+});

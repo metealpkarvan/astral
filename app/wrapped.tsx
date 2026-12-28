@@ -4,6 +4,8 @@ import {
   ArrowLeft,
   ArrowRight,
   CalendarPlus,
+  ChevronUp,
+  ChevronDown,
   Download,
   Info,
   Pause,
@@ -15,6 +17,8 @@ import {
 import { calculateChart, type Profile, type Chart } from '@/lib/astrology';
 import { buildWrapped, type WrappedReport } from '@/lib/wrapped';
 import { ProfileForm } from './forms';
+import { WrappedChart } from './wrapped-chart';
+import { WrappedDetails } from './wrapped-details';
 import { WrappedArt } from './wrapped-art';
 import { saveDates, renderCard, shareCard } from './wrapped-export';
 
@@ -26,6 +30,7 @@ const chapters = [
   'Yeni yıl',
   'Takvimine not et',
   'Yılın kartı',
+  'Enlerin',
 ];
 const months = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
 const last = chapters.length - 1;
@@ -44,7 +49,7 @@ function Signs({ report }: { report: WrappedReport }) {
 }
 
 function Slide({ index, report: r, name }: { index: number; report: WrappedReport; name: string }) {
-  const art = <WrappedArt mode={index === last ? 0 : index} seed={r.memory.event.sign} />;
+  const art = <WrappedArt mode={index === 6 ? 0 : index} seed={r.memory.event.sign} />;
   switch (index) {
     case 0:
       return (
@@ -153,6 +158,8 @@ function Slide({ index, report: r, name }: { index: number; report: WrappedRepor
           </ol>
         </>
       );
+    case 7:
+      return <WrappedChart report={r} />;
     default:
       return (
         <>
@@ -175,14 +182,43 @@ function Story({ profile, chart, onClose }: { profile: Profile; chart: Chart; on
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [info, setInfo] = useState(false);
+  const [details, setDetails] = useState(false);
+  const touch = useRef<{ x: number; y: number; atEdge: boolean } | null>(null);
   const [notice, setNotice] = useState('');
   const card = useRef<File | null>(null);
   const r = useMemo(() => buildWrapped(chart), [chart]);
-  const paused = !playing || info || index === last || index === 5;
+  const paused = !playing || info || details || index >= 5;
   const name = Array.from(profile.firstName.trim().split(/\s/)[0]).slice(0, 18).join('');
+  // Safari may cancel the pointer stream when a vertical gesture starts.
+  // Capture the starting scroll edge separately, so a scroll through a list never dismisses it.
+  function verticalStart(e: React.TouchEvent<HTMLDivElement>) {
+    const el = e.currentTarget;
+    const atEdge = details ? el.scrollTop <= 1 : el.scrollTop + el.clientHeight >= el.scrollHeight - 2;
+    touch.current =
+      e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, atEdge } : null;
+  }
+  function verticalEnd(e: React.TouchEvent<HTMLDivElement>) {
+    const from = touch.current;
+    touch.current = null;
+    if (!from?.atEdge || e.touches.length) return;
+    const dy = e.changedTouches[0].clientY - from.y;
+    if (Math.abs(dy) < 54 || Math.abs(dy) < Math.abs(e.changedTouches[0].clientX - from.x) * 1.25) return;
+    if ((details && dy > 0) || (!details && dy < 0)) {
+      start.current = null;
+      setDetails(!details);
+    }
+  }
+  const gestures = {
+    onTouchStart: verticalStart,
+    onTouchEnd: verticalEnd,
+    onTouchCancel: () => {
+      touch.current = null;
+    },
+  };
   function move(next: number) {
     if (next < 0 || next > last) return;
     setNotice('');
+    setDetails(false);
     setInfo(false);
     setIndex(next);
   }
@@ -204,8 +240,8 @@ function Story({ profile, chart, onClose }: { profile: Profile; chart: Chart; on
   }, []);
   // Prepare the file before a tap so native sharing keeps its user activation on iOS.
   useEffect(() => {
-    if (index !== last || info) return;
-    const svg = ref.current?.querySelector('svg.aw-art');
+    if (index < 6 || info || details) return;
+    const svg = ref.current?.querySelector('svg.aw-art, svg.aw-ranking');
     if (!(svg instanceof SVGSVGElement)) return;
     let live = true;
     renderCard(r, svg)
@@ -219,9 +255,9 @@ function Story({ profile, chart, onClose }: { profile: Profile; chart: Chart; on
       live = false;
       card.current = null;
     };
-  }, [index, info, r]);
+  }, [index, info, details, r]);
   async function share(download: boolean) {
-    const svg = ref.current?.querySelector('svg.aw-art');
+    const svg = ref.current?.querySelector('svg.aw-art, svg.aw-ranking');
     if (!(svg instanceof SVGSVGElement)) return;
     try {
       const file = card.current ?? (await renderCard(r, svg));
@@ -239,10 +275,20 @@ function Story({ profile, chart, onClose }: { profile: Profile; chart: Chart; on
       onCancel={(e) => {
         e.preventDefault();
         if (info) setInfo(false);
+        else if (details) setDetails(false);
         else onClose();
       }}
       onKeyDown={(e) => {
-        if (!info && e.key === 'ArrowRight') advance();
+        if (info) return;
+        if (details) {
+          if (e.key === 'ArrowDown' && e.target === ref.current) setDetails(false);
+          return;
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          setDetails(true);
+        }
+        if (e.key === 'ArrowRight') advance();
         if (!info && e.key === 'ArrowLeft') move(index - 1);
       }}
     >
@@ -264,8 +310,10 @@ function Story({ profile, chart, onClose }: { profile: Profile; chart: Chart; on
           <strong>
             ASTRAL <i>✦</i>
           </strong>
-          <span>0{index + 1} / 07</span>
-          {index > 0 && index < 5 && !info && (
+          <span>
+            0{index + 1} / 0{chapters.length}
+          </span>
+          {index > 0 && index < 5 && !info && !details && (
             <button aria-label={playing ? 'Duraklat' : 'Oynat'} onClick={() => setPlaying(!playing)}>
               {playing ? <Pause /> : <Play />}
             </button>
@@ -307,8 +355,14 @@ function Story({ profile, chart, onClose }: { profile: Profile; chart: Chart; on
               bilemeyiz.
             </p>
           </div>
+        ) : details ? (
+          <div className="aw-details" {...gestures} tabIndex={0} role="region" aria-label="Kart detayları">
+            <span className="aw-label">{chapters[index]}</span>
+            <WrappedDetails report={r} index={index} />
+          </div>
         ) : (
           <div
+            {...gestures}
             className="aw-slide"
             key={index}
             aria-live="polite"
@@ -323,6 +377,10 @@ function Story({ profile, chart, onClose }: { profile: Profile; chart: Chart; on
               const dx = e.clientX - start.current.x,
                 dy = e.clientY - start.current.y;
               start.current = null;
+              if (e.pointerType === 'mouse' && dy < -54 && Math.abs(dy) > Math.abs(dx) * 1.25) {
+                setDetails(true);
+                return;
+              }
               if (Math.abs(dy) > 25 || window.getSelection()?.toString()) return;
               if (dx > 40) move(index - 1);
               else if (dx < -40) advance();
@@ -340,11 +398,20 @@ function Story({ profile, chart, onClose }: { profile: Profile; chart: Chart; on
             <Slide report={r} name={name} index={index} />
           </div>
         )}
+        {!info && !details && (
+          <button className="aw-more" aria-label="Kart detaylarını aç" onClick={() => setDetails(true)}>
+            <ChevronUp /> Detayları gör
+          </button>
+        )}
         <footer>
-          {notice && <div role="status">{notice}</div>}
+          {!details && !info && notice && <div role="status">{notice}</div>}
           {info ? (
             <button className="aw-action" onClick={() => setInfo(false)}>
               Hikâyeye dön <ArrowRight />
+            </button>
+          ) : details ? (
+            <button className="aw-action" onClick={() => setDetails(false)}>
+              <ChevronDown /> Karta dön
             </button>
           ) : (
             <>
@@ -353,24 +420,34 @@ function Story({ profile, chart, onClose }: { profile: Profile; chart: Chart; on
                   <ArrowLeft />
                 </button>
               )}
-              {index === last ? (
+              {index >= 6 ? (
                 <>
-                  <button className="aw-action" onClick={() => share(false)}>
-                    <Share2 /> Paylaş
+                  <button
+                    aria-label="Paylaş"
+                    className={index === 6 ? 'aw-circle' : 'aw-action'}
+                    onClick={() => share(false)}
+                  >
+                    <Share2 /> {index === last && 'Paylaş'}
                   </button>
                   <button className="aw-circle" aria-label="Kartı indir" onClick={() => share(true)}>
                     <Download />
                   </button>
-                  <button
-                    aria-label="Baştan izle"
-                    className="aw-circle"
-                    onClick={() => {
-                      setPlaying(false);
-                      move(0);
-                    }}
-                  >
-                    <RotateCcw />
-                  </button>
+                  {index === 6 ? (
+                    <button aria-label="Enlerini gör" className="aw-action" onClick={advance}>
+                      Enlerin <ArrowRight />
+                    </button>
+                  ) : (
+                    <button
+                      aria-label="Baştan izle"
+                      className="aw-circle"
+                      onClick={() => {
+                        setPlaying(false);
+                        move(0);
+                      }}
+                    >
+                      <RotateCcw />
+                    </button>
+                  )}
                 </>
               ) : (
                 <>
