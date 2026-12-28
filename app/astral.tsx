@@ -29,6 +29,7 @@ import type { SocialSettings } from '@/lib/social';
 import {matchesSession,type AccountUser} from '@/lib/account';
 import {useNavigation,navigate} from './use-navigation';
 import type {View} from '@/lib/navigation';
+const Wrapped = dynamic(()=>import('./wrapped'), {loading:()=> <p role="status" className="loading">Yılın hazırlanıyor…</p>});
 const LifeReading = dynamic(()=>import('./life-reading'), {loading:()=> <p role="status" className="loading">Yaşam rehberin hazırlanıyor…</p>});
 type User=AccountUser;
 const periodNames={daily:'Günlük',weekly:'Haftalık',monthly:'Aylık'};
@@ -40,7 +41,7 @@ const menu=[
  {id:'community',label:'Topluluk'},
  {id:'you',label:'Sen'},
 ] as const;
-function mainSection(view:View){return view==='tarot'?'tarot':['profile','you','chart','world','reading'].includes(view)?'you':['community','experts','producer','admin'].includes(view)?'community':view==='friends'?'friends':'discover';}
+function mainSection(view:View){return view==='tarot'?'tarot':['profile','you','chart','world','reading','wrapped'].includes(view)?'you':['community','experts','producer','admin'].includes(view)?'community':view==='friends'?'friends':'discover';}
 
 function SectionNav({view,mobile=false}:{view:View;mobile?:boolean}) {
  return <nav className={mobile?'bottom-nav':'header-nav'} aria-label={mobile?'Alt menü':'Ana menü'}>
@@ -80,6 +81,7 @@ const periodControls=<PeriodTabs period={period} onChange={setPeriod}/>;
 return <><Toaster theme="dark" richColors position="bottom-right"/><a href="#main-content" className="skip-link" onClick={e=>{e.preventDefault();document.getElementById('main-content')?.focus();}}>İçeriğe geç</a><header className="site-header"><button className="brand" onClick={()=>go('discover')} aria-label="Astral ana sayfa"><Sparkles size={27} strokeWidth={1.2}/>astral<span className="brand-star">✦</span></button><SectionNav view={view}/><div className="header-actions"><button className="button text header-producer" onClick={()=>user?go('producer'):setAuth('producer')}>{application?'Üretici paneli':'Üretici ol'}</button>{admin&&<button className="icon-button" title="Metealp yönetim paneli" aria-label="Yönetim paneli" onClick={()=>go('admin')}><ShieldCheck size={20}/></button>}<button className="button" onClick={()=>user?go('profile'):setAuth('login')}><UserRound size={15}/>{user?'Hesabım':'Giriş yap'}</button>{!user&&<button className="button primary header-register" onClick={()=>setAuth('register')}>Kayıt ol</button>}</div></header>
 <main className="page" id="main-content" ref={mainRef} tabIndex={-1}>
 {view==='discover'&&<Home sky={sky} profile={birthDraft||profile} period={period} onPeriod={setPeriod} onNavigate={v=>go(v as View)} busy={skyBusy} error={skyError} updatedAt={skyUpdatedAt} current={skyCurrent} onRetry={retrySky}/>}
+{view==='wrapped'&&(accountLoading?<Loading/>:accountError?<ErrorBox error={accountError} retry={refreshAccount}/>:<Wrapped profile={birthDraft||profile} onClose={()=>go('discover')}/>)}
 {view==='reading'&&(accountLoading?<Loading/>:accountError?<ErrorBox error={accountError} retry={refreshAccount}/>:<LifeReading onActiveProfile={setReadingProfile} profile={birthDraft||profile} userId={user?.id} saved={!!profile&&(!birthDraft||JSON.stringify(profile)===JSON.stringify(birthDraft))} onAuth={()=>setAuth('login')}/>)}
 {view==='friends'&&(accountLoading?<Loading/>:accountError?<ErrorBox error={accountError} retry={refreshAccount}/>:<Friends profile={birthDraft||profile} sky={sky} signedIn={!!user} social={social} onAuth={()=>setAuth('login')} onSetup={setupSocial}/>)}
 {view==='community'&&<Community experts={experts} expertsLoading={expertLoading} expertsError={expertError} onProducer={()=>user?go('producer'):setAuth('producer')} signedIn={!!user} socialReady={!!social} onAuth={()=>setAuth('login')} onSetup={setupSocial}/>}

@@ -67,6 +67,7 @@ function CleanWelcome(){
         <Link className="button" href="/sign-up">HESAP OLUŞTUR</Link>
       </div>
       <a className="editorial-link welcome-explore" href="#discover">Hesap oluşturmadan keşfet</a>
+      <a className="editorial-link welcome-explore" href="#wrapped">2026 Wrapped’ını keşfet ✦</a>
       <a className="editorial-link welcome-explore" href="#reading">Yaşam rehberini oluştur ↗</a>
     </section>
     <WelcomeAssistant profile={null} signedIn={false}/>
