@@ -1,3 +1,4 @@
+import type { Chapter } from './wrapped';
 import type { WrappedReport } from '@/lib/wrapped';
 import { eventTime } from '@/lib/sky-events';
 
@@ -20,12 +21,12 @@ function EventList({ items }: { items: Hit[] }) {
   );
 }
 
-export function WrappedDetails({ index, report: r }: { index: number; report: WrappedReport }) {
+export function WrappedDetails({ chapter, report: r }: { chapter: Chapter; report: WrappedReport }) {
   const top = r.rankings[0];
   const memory = r.memory;
   const events = r.rankings.flatMap((row) => row.dates).sort((a, b) => a.event.at - b.event.at);
-  switch (index) {
-    case 0:
+  switch (chapter) {
+    case 'cover':
       return (
         <>
           <h2>Yılın ana konuları</h2>
@@ -42,7 +43,7 @@ export function WrappedDetails({ index, report: r }: { index: number; report: Wr
           {r.unknown && <p>Doğum saatin bilinmediği için yorumları Güneş burcuna göre hazırladık.</p>}
         </>
       );
-    case 1:
+    case 'theme':
       return (
         <>
           <h2>{top?.theme ?? r.headline}</h2>
@@ -64,7 +65,7 @@ export function WrappedDetails({ index, report: r }: { index: number; report: Wr
           )}
         </>
       );
-    case 2:
+    case 'months':
       return (
         <>
           <h2>Ay ay hikâyen</h2>
@@ -83,7 +84,7 @@ export function WrappedDetails({ index, report: r }: { index: number; report: Wr
           ))}
         </>
       );
-    case 3:
+    case 'memory':
       return (
         <>
           <h2>{memory.date} 2026</h2>
@@ -101,7 +102,32 @@ export function WrappedDetails({ index, report: r }: { index: number; report: Wr
           )}
         </>
       );
-    case 4:
+    case 'song':
+      return (
+        <>
+          <h2>Neden bu şarkı?</h2>
+          <article>
+            <small>{r.song.artist}</small>
+            <h3>{r.song.title}</h3>
+            <p>{r.song.reason}</p>
+          </article>
+          <article>
+            <small>Yılın teması</small>
+            <h3>{r.headline}</h3>
+            {top && (
+              <p>
+                2026’da {r.count} eşleşmeyle {top.point} öne çıktı. Şarkıyı seçerken bu temayı ve Güneş
+                burcunu ({r.sky[0][1]}) birlikte düşündük.
+              </p>
+            )}
+          </article>
+          <p>
+            Bu, Astral’ın sana önerisi. Spotify dinleme geçmişine erişmiyoruz. İndirdiğin kartta adın
+            görünmez.
+          </p>
+        </>
+      );
+    case 'outlook':
       return (
         <>
           <h2>2027’de öne çıkanlar</h2>
@@ -116,7 +142,7 @@ export function WrappedDetails({ index, report: r }: { index: number; report: Wr
           ))}
         </>
       );
-    case 5:
+    case 'dates':
       return (
         <>
           <h2>Tarihlerin anlamı</h2>
@@ -132,7 +158,7 @@ export function WrappedDetails({ index, report: r }: { index: number; report: Wr
           ))}
         </>
       );
-    case 6:
+    case 'poster':
       return (
         <>
           <h2>Kartının hikâyesi</h2>

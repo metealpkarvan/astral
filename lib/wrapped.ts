@@ -1,3 +1,4 @@
+import { wrappedSong } from './wrapped-song';
 import { type Chart, signs, zodiac } from './astrology';
 import { eventReading } from './event-reading';
 import { eventRange, eventTime, isMajor, type SkyEvent } from './sky-events';
@@ -212,6 +213,7 @@ export function buildWrapped(chart: Chart) {
   }
   return {
     sky,
+    song: wrappedSong(chart.positions[0].sign, planet),
     rankings,
     areas: areas(hits),
     unknown: chart.unknownTime,

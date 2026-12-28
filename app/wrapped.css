@@ -89,7 +89,7 @@
   min-width: 0;
   max-width: 100%;
 }
-.aw-poster {
+.aw-guest-poster {
   container-type: inline-size;
   display: flex;
   flex-direction: column-reverse;
@@ -99,7 +99,7 @@
   background: radial-gradient(circle at 50% 75%, #411c61, #180d27 70%);
   color: #fff8df;
 }
-.aw-poster svg {
+.aw-guest-poster svg {
   width: 100%;
   margin-top: -3%;
 }
@@ -183,30 +183,30 @@ html:has(.aw-dialog[open]) {
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' width='160' height='160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='white' filter='url(%23n)' d='M0 0h160v160H0z'/%3E%3C/svg%3E");
   opacity: 0.075;
 }
-.aw-s1 {
+.aw-theme {
   --paper: #ffaccd;
   --ink: #2f0a28;
   --pop: #621144;
   --glow: #ff8849;
 }
-.aw-s2 {
+.aw-months {
   --paper: #351bb6;
   --ink: #fffdee;
   --pop: #e2ff7c;
   --glow: #5233ed;
 }
-.aw-s3 {
+.aw-memory {
   --paper: #1b0d1c;
   --glow: #7e231c;
   --pop: #ffbe74;
 }
-.aw-s4 {
+.aw-outlook {
   --paper: #c2fc76;
   --ink: #15254a;
   --pop: #331a84;
   --glow: #93eac8;
 }
-.aw-s5 {
+.aw-dates {
   --paper: #241344;
   --glow: #42206e;
   --pop: #ffbd90;
@@ -324,13 +324,13 @@ html:has(.aw-dialog[open]) {
   max-width: none;
   overflow: hidden;
 }
-.aw-s0 .aw-art {
+.aw-cover .aw-art {
   margin: -4% 0 -2%;
 }
-.aw-s0 .aw-wordmark {
+.aw-cover .aw-wordmark {
   margin-top: 5%;
 }
-.aw-s4 .aw-wordmark b {
+.aw-outlook .aw-wordmark b {
   font-size: 38cqi;
 }
 .aw-orbits {
@@ -338,7 +338,7 @@ html:has(.aw-dialog[open]) {
   transform-origin: center;
   animation: aw-turn 52s linear infinite;
 }
-.aw-s1 .aw-orbits {
+.aw-theme .aw-orbits {
   animation: none;
 }
 @keyframes aw-turn {
@@ -361,7 +361,7 @@ html:has(.aw-dialog[open]) {
   letter-spacing: -0.035em;
 }
 .aw-stage h3,
-.aw-s0 h2 {
+.aw-cover h2 {
   font:
     italic min(10.8cqi, 6.25dvh) / 1.06 'Instrument Serif',
     Georgia,
@@ -444,28 +444,28 @@ html:has(.aw-dialog[open]) {
 .aw-bars .peak i {
   background: var(--pop);
 }
-.aw-dates {
+.aw-datelist {
   padding: 0;
   text-align: left;
   list-style: none;
   width: 100%;
   margin: 0;
 }
-.aw-dates li {
+.aw-datelist li {
   padding: clamp(10px, 2dvh, 22px) 0;
   border-top: 1px solid #ffffff40;
 }
-.aw-dates li h3 {
+.aw-datelist li h3 {
   color: var(--pop);
   font-size: min(9cqi, 5dvh);
 }
-.aw-dates li span {
+.aw-datelist li span {
   display: block;
   font-weight: 600;
   font-size: clamp(14px, 4cqi, 18px);
   margin: 5px 0 3px;
 }
-.aw-dates li p,
+.aw-datelist li p,
 .aw-stage .aw-note {
   font-size: clamp(13px, 3.8cqi, 17px);
   color: #e4dfee;
@@ -530,20 +530,20 @@ html:has(.aw-dialog[open]) {
   .aw-form h1 {
     font-size: 39px;
   }
-  .aw-poster {
+  .aw-guest-poster {
     position: relative;
     flex-direction: row;
     justify-content: flex-start;
     padding: 7% 3%;
     margin: 0 0 20px;
   }
-  .aw-poster .aw-wordmark b {
+  .aw-guest-poster .aw-wordmark b {
     font-size: 21cqi;
   }
-  .aw-poster .aw-wordmark em {
+  .aw-guest-poster .aw-wordmark em {
     font-size: 12cqi;
   }
-  .aw-poster svg {
+  .aw-guest-poster svg {
     width: 57%;
     position: absolute;
     right: -6%;
@@ -585,11 +585,11 @@ html:has(.aw-dialog[open]) {
     padding: 1% 6%;
     gap: 7px;
   }
-  .aw-s0 .aw-wordmark b,
-  .aw-s4 .aw-wordmark b {
+  .aw-cover .aw-wordmark b,
+  .aw-outlook .aw-wordmark b {
     font-size: 18dvh;
   }
-  .aw-s0 .aw-wordmark em {
+  .aw-cover .aw-wordmark em {
     font-size: 10dvh;
   }
   .aw-intro .aw-signs {
@@ -604,10 +604,10 @@ html:has(.aw-dialog[open]) {
   .aw-stage .aw-action {
     font-size: 14px;
   }
-  .aw-dates li {
+  .aw-datelist li {
     padding: 8px 0;
   }
-  .aw-dates li p {
+  .aw-datelist li p {
     font-size: 13px;
   }
   .aw-stage h3 + p {
@@ -623,26 +623,26 @@ html:has(.aw-dialog[open]) {
   }
 }
 
-.aw-s6 footer {
+.aw-poster footer {
   gap: 7px;
 }
-.aw-s6 .aw-action {
+.aw-poster .aw-action {
   gap: 6px;
 }
-.aw-s6 .aw-circle:last-child {
+.aw-poster .aw-circle:last-child {
   background: transparent;
   color: var(--ink);
 }
-.aw-s7 {
+.aw-stage.aw-ranking {
   --paper: #d4fc54;
   --ink: #161222;
   --pop: #4214db;
   --glow: transparent;
 }
-.aw-s7 .aw-slide {
+.aw-stage.aw-ranking .aw-slide {
   padding: 0 3%;
 }
-.aw-ranking {
+svg.aw-ranking {
   overflow: hidden;
   display: block;
   width: 100%;
@@ -651,10 +651,10 @@ html:has(.aw-dialog[open]) {
   max-width: 100%;
   user-select: none;
 }
-.aw-s7 footer {
+.aw-ranking footer {
   gap: 7px;
 }
-.aw-s7 .aw-action {
+.aw-ranking .aw-action {
   gap: 6px;
 }
 .aw-stage .aw-more {
@@ -755,16 +755,132 @@ html:has(.aw-dialog[open]) {
     min-height: 30px;
     font-size: 13px;
   }
-  .aw-s5 .aw-dates li {
+  .aw-dates .aw-datelist li {
     padding: 6px 0;
   }
-  .aw-s5 h2 {
+  .aw-dates h2 {
     font-size: 8dvh;
   }
-  .aw-s5 .aw-slide {
+  .aw-dates .aw-slide {
     gap: 4px;
   }
-  .aw-s5 .aw-dates li span {
+  .aw-dates .aw-datelist li span {
+    margin-top: 2px;
+  }
+}
+.aw-song {
+  --paper: #ffab72;
+  --ink: #27102c;
+  --pop: #591346;
+  --glow: #ffe3aa;
+  background: linear-gradient(168deg, #ff945b 0%, #ffb17b 57%, #ffdc9f);
+}
+.aw-stage.aw-song .aw-slide {
+  gap: 8px;
+  padding: 2% 6%;
+}
+.aw-song-heading {
+  font:
+    italic min(9.5cqi, 5.5dvh) / 1.1 'Instrument Serif',
+    Georgia,
+    serif;
+  letter-spacing: -0.03em;
+}
+.aw-song-heading b {
+  font:
+    700 0.97em 'DM Sans',
+    sans-serif;
+  letter-spacing: -0.075em;
+}
+.aw-stage .aw-record {
+  display: block;
+  width: 100%;
+  flex: 1 1 0;
+  min-height: 90px;
+  max-height: 72cqi;
+  filter: drop-shadow(0 12px 9px #59142838);
+  pointer-events: none;
+}
+.aw-record-label {
+  transform-origin: center;
+  transform-box: fill-box;
+  animation: aw-turn 9s linear infinite;
+}
+.aw-paused .aw-record-label {
+  animation-play-state: paused;
+}
+.aw-song .aw-track h2 {
+  font:
+    700 clamp(25px, 8.9cqi, 44px) / 1 'DM Sans',
+    Arial,
+    sans-serif;
+  letter-spacing: -0.06em;
+}
+.aw-song .aw-track p {
+  font-size: clamp(16px, 5cqi, 22px);
+  margin: 6px 0 0;
+}
+.aw-song blockquote {
+  padding: 5% 5% 4%;
+  margin: 12px 1% 6px;
+  transform: rotate(-2deg);
+  background: #fff6d6;
+  box-shadow: 2px 5px 0 #301031;
+  position: relative;
+  font:
+    italic clamp(20px, 6.3cqi, 31px) / 1.13 'Instrument Serif',
+    Georgia,
+    serif;
+  text-wrap: balance;
+}
+.aw-song blockquote b {
+  font-weight: 400;
+}
+.aw-song blockquote:before {
+  content: '';
+  display: block;
+  position: absolute;
+  top: -8px;
+  left: 36%;
+  width: 28%;
+  height: 15px;
+  transform: rotate(5deg);
+  background: #f576afad;
+}
+.aw-song footer {
+  gap: 7px;
+}
+.aw-song .aw-listen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 1;
+  min-height: 48px;
+  border: 1px solid currentColor;
+  border-radius: 100px;
+  text-decoration: none;
+  color: inherit;
+  font-size: clamp(13px, 4cqi, 17px);
+  font-weight: 650;
+}
+.aw-listen:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+@media (max-height: 690px) {
+  .aw-song blockquote {
+    font-size: clamp(17px, 3.1dvh, 21px);
+    padding: 12px 10px;
+  }
+  .aw-stage.aw-song .aw-slide {
+    gap: 4px;
+  }
+  .aw-song .aw-track h2 {
+    font-size: min(8.3cqi, 4.9dvh);
+  }
+  .aw-song .aw-track p {
+    font-size: 15px;
     margin-top: 2px;
   }
 }

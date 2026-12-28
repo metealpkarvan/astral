@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  ArrowUpRight,
   CalendarPlus,
   ChevronUp,
   ChevronDown,
@@ -19,19 +20,22 @@ import { buildWrapped, type WrappedReport } from '@/lib/wrapped';
 import { ProfileForm } from './forms';
 import { WrappedChart } from './wrapped-chart';
 import { WrappedDetails } from './wrapped-details';
+import { SongSlide } from './wrapped-song';
 import { WrappedArt } from './wrapped-art';
 import { saveDates, renderCard, shareCard } from './wrapped-export';
 
 const chapters = [
-  'Yılın özeti',
-  'Yılın teması',
-  'Ay ay 2026',
-  'Hatırlıyor musun?',
-  'Yeni yıl',
-  'Takvimine not et',
-  'Yılın kartı',
-  'Enlerin',
-];
+  ['cover', 'Yılın özeti'],
+  ['theme', 'Yılın teması'],
+  ['months', 'Ay ay 2026'],
+  ['memory', 'Hatırlıyor musun?'],
+  ['song', 'Yılın şarkısı'],
+  ['outlook', 'Yeni yıl'],
+  ['dates', 'Takvimine not et'],
+  ['poster', 'Yılın kartı'],
+  ['ranking', 'Enlerin'],
+] as const;
+export type Chapter = (typeof chapters)[number][0];
 const months = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
 const last = chapters.length - 1;
 
@@ -48,10 +52,15 @@ function Signs({ report }: { report: WrappedReport }) {
   );
 }
 
-function Slide({ index, report: r, name }: { index: number; report: WrappedReport; name: string }) {
-  const art = <WrappedArt mode={index === 6 ? 0 : index} seed={r.memory.event.sign} />;
-  switch (index) {
-    case 0:
+function Slide({ chapter, report: r, name }: { chapter: Chapter; report: WrappedReport; name: string }) {
+  const art = (
+    <WrappedArt
+      mode={chapter === 'theme' ? 1 : chapter === 'memory' ? 3 : chapter === 'outlook' ? 4 : 0}
+      seed={r.memory.event.sign}
+    />
+  );
+  switch (chapter) {
+    case 'cover':
       return (
         <>
           <div className="aw-wordmark">
@@ -65,7 +74,7 @@ function Slide({ index, report: r, name }: { index: number; report: WrappedRepor
           </div>
         </>
       );
-    case 1:
+    case 'theme':
       return (
         <>
           <span className="aw-label">
@@ -79,7 +88,7 @@ function Slide({ index, report: r, name }: { index: number; report: WrappedRepor
           </div>
         </>
       );
-    case 2:
+    case 'months':
       return (
         <>
           <span className="aw-label">2026 · Ay ay gökyüzün</span>
@@ -115,7 +124,7 @@ function Slide({ index, report: r, name }: { index: number; report: WrappedRepor
           )}
         </>
       );
-    case 3:
+    case 'memory':
       return (
         <>
           <span className="aw-label">2026 · Geriye bir bakış</span>
@@ -128,7 +137,9 @@ function Slide({ index, report: r, name }: { index: number; report: WrappedRepor
           </div>
         </>
       );
-    case 4:
+    case 'song':
+      return <SongSlide report={r} name={name} />;
+    case 'outlook':
       return (
         <>
           <span className="aw-label">Ve şimdi, sırada…</span>
@@ -142,12 +153,12 @@ function Slide({ index, report: r, name }: { index: number; report: WrappedRepor
           </div>
         </>
       );
-    case 5:
+    case 'dates':
       return (
         <>
           <span className="aw-label">2027 · Türkiye saatiyle</span>
           <h2>Üç özel tarih</h2>
-          <ol className="aw-dates">
+          <ol className="aw-datelist">
             {r.future.dates.map((d) => (
               <li key={d.event.id}>
                 <h3>{d.date}</h3>
@@ -158,9 +169,9 @@ function Slide({ index, report: r, name }: { index: number; report: WrappedRepor
           </ol>
         </>
       );
-    case 7:
+    case 'ranking':
       return <WrappedChart report={r} />;
-    default:
+    case 'poster':
       return (
         <>
           <span className="aw-label">2026 · Yılın kartı</span>
@@ -187,7 +198,10 @@ function Story({ profile, chart, onClose }: { profile: Profile; chart: Chart; on
   const [notice, setNotice] = useState('');
   const card = useRef<File | null>(null);
   const r = useMemo(() => buildWrapped(chart), [chart]);
-  const paused = !playing || info || details || index >= 5;
+  const [chapter, chapterTitle] = chapters[index];
+  const timed = ['theme', 'months', 'memory', 'song', 'outlook'].includes(chapter);
+  const paused = !playing || info || details || !timed;
+  const hasExport = ['song', 'poster', 'ranking'].includes(chapter);
   const name = Array.from(profile.firstName.trim().split(/\s/)[0]).slice(0, 18).join('');
   // Safari may cancel the pointer stream when a vertical gesture starts.
   // Capture the starting scroll edge separately, so a scroll through a list never dismisses it.
@@ -240,8 +254,8 @@ function Story({ profile, chart, onClose }: { profile: Profile; chart: Chart; on
   }, []);
   // Prepare the file before a tap so native sharing keeps its user activation on iOS.
   useEffect(() => {
-    if (index < 6 || info || details) return;
-    const svg = ref.current?.querySelector('svg.aw-art, svg.aw-ranking');
+    if (!hasExport || info || details) return;
+    const svg = ref.current?.querySelector('svg.aw-art, svg.aw-ranking, svg.aw-record');
     if (!(svg instanceof SVGSVGElement)) return;
     let live = true;
     renderCard(r, svg)
@@ -255,9 +269,9 @@ function Story({ profile, chart, onClose }: { profile: Profile; chart: Chart; on
       live = false;
       card.current = null;
     };
-  }, [index, info, details, r]);
+  }, [index, info, details, r, hasExport]);
   async function share(download: boolean) {
-    const svg = ref.current?.querySelector('svg.aw-art, svg.aw-ranking');
+    const svg = ref.current?.querySelector('svg.aw-art, svg.aw-ranking, svg.aw-record');
     if (!(svg instanceof SVGSVGElement)) return;
     try {
       const file = card.current ?? (await renderCard(r, svg));
@@ -292,11 +306,11 @@ function Story({ profile, chart, onClose }: { profile: Profile; chart: Chart; on
         if (!info && e.key === 'ArrowLeft') move(index - 1);
       }}
     >
-      <section className={'aw-stage aw-s' + index}>
+      <section className={'aw-stage aw-' + chapter + (paused ? ' aw-paused' : '')}>
         <div className="aw-progress" aria-hidden="true">
-          {chapters.map((c, i) => (
+          {chapters.map(([c], i) => (
             <span key={c} className={i < index || (i === index && paused) ? 'done' : ''}>
-              {i === index && index > 0 && index < 5 && (
+              {i === index && timed && (
                 <i
                   key={index}
                   style={{ animationPlayState: paused ? 'paused' : 'running' }}
@@ -313,7 +327,7 @@ function Story({ profile, chart, onClose }: { profile: Profile; chart: Chart; on
           <span>
             0{index + 1} / 0{chapters.length}
           </span>
-          {index > 0 && index < 5 && !info && !details && (
+          {timed && !info && !details && (
             <button aria-label={playing ? 'Duraklat' : 'Oynat'} onClick={() => setPlaying(!playing)}>
               {playing ? <Pause /> : <Play />}
             </button>
@@ -357,8 +371,8 @@ function Story({ profile, chart, onClose }: { profile: Profile; chart: Chart; on
           </div>
         ) : details ? (
           <div className="aw-details" {...gestures} tabIndex={0} role="region" aria-label="Kart detayları">
-            <span className="aw-label">{chapters[index]}</span>
-            <WrappedDetails report={r} index={index} />
+            <span className="aw-label">{chapterTitle}</span>
+            <WrappedDetails report={r} chapter={chapter} />
           </div>
         ) : (
           <div
@@ -395,7 +409,7 @@ function Story({ profile, chart, onClose }: { profile: Profile; chart: Chart; on
               }
             }}
           >
-            <Slide report={r} name={name} index={index} />
+            <Slide report={r} name={name} chapter={chapter} />
           </div>
         )}
         {!info && !details && (
@@ -420,11 +434,11 @@ function Story({ profile, chart, onClose }: { profile: Profile; chart: Chart; on
                   <ArrowLeft />
                 </button>
               )}
-              {index >= 6 ? (
+              {chapter === 'poster' || chapter === 'ranking' ? (
                 <>
                   <button
                     aria-label="Paylaş"
-                    className={index === 6 ? 'aw-circle' : 'aw-action'}
+                    className={chapter === 'poster' ? 'aw-circle' : 'aw-action'}
                     onClick={() => share(false)}
                   >
                     <Share2 /> {index === last && 'Paylaş'}
@@ -432,7 +446,7 @@ function Story({ profile, chart, onClose }: { profile: Profile; chart: Chart; on
                   <button className="aw-circle" aria-label="Kartı indir" onClick={() => share(true)}>
                     <Download />
                   </button>
-                  {index === 6 ? (
+                  {chapter === 'poster' ? (
                     <button aria-label="Enlerini gör" className="aw-action" onClick={advance}>
                       Enlerin <ArrowRight />
                     </button>
@@ -451,7 +465,27 @@ function Story({ profile, chart, onClose }: { profile: Profile; chart: Chart; on
                 </>
               ) : (
                 <>
-                  {index === 5 && (
+                  {chapter === 'song' && (
+                    <>
+                      <a
+                        className="aw-listen"
+                        href={r.song.spotify}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => setPlaying(false)}
+                      >
+                        Spotify’da ara <ArrowUpRight size={17} />
+                      </a>
+                      <button
+                        className="aw-circle"
+                        aria-label="Şarkı kartını indir"
+                        onClick={() => share(true)}
+                      >
+                        <Download />
+                      </button>
+                    </>
+                  )}
+                  {chapter === 'dates' && (
                     <button
                       className="aw-action"
                       onClick={() => {
@@ -502,7 +536,7 @@ export default function Wrapped({ profile, onClose }: { profile: Profile | null;
   }
   return (
     <section className="aw-form">
-      <div className="aw-poster">
+      <div className="aw-guest-poster">
         <WrappedArt mode={0} />
         <div className="aw-wordmark">
           <b>2026</b>

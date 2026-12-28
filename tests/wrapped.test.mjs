@@ -1,3 +1,4 @@
+import { wrappedSong } from '../lib/wrapped-song.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildWrapped } from '../lib/wrapped.ts';
@@ -100,4 +101,28 @@ test('the leaderboard accounts for each highlighted event exactly once and agree
 test('unknown hour never introduces lunar or rising placements in the extended rankings', () => {
   const result = buildWrapped(calculateChart({ ...base, birthTime: null }));
   assert.ok(result.rankings.every((row) => !['Ay', 'Yükselen'].includes(row.point)));
+});
+
+test('song recommendation uses the same leading placement as the story without sending profile data', () => {
+  assert.deepEqual(r.song, wrappedSong(chart.positions[0].sign, r.planet));
+  const url = new URL(r.song.spotify);
+  assert.equal(url.origin, 'https://open.spotify.com');
+  assert.equal(decodeURIComponent(url.pathname), '/search/' + r.song.artist + ' ' + r.song.title);
+  assert.equal(url.search, '');
+  assert.equal(url.hash, '');
+});
+
+test('all sign and placement combinations produce a short note and matching song', () => {
+  const notes = new Set();
+  const songs = new Set();
+  for (const point of ['Güneş', 'Ay', 'Merkür', 'Venüs', 'Mars', 'Jüpiter', 'Satürn', 'Yükselen']) {
+    for (let sign = 0; sign < 12; sign++) {
+      const { artist, title, reason, note } = wrappedSong(sign, point);
+      assert.ok(artist && title && reason && note.length <= 160 && !note.includes('undefined'));
+      notes.add(note);
+      songs.add(title);
+    }
+  }
+  assert.equal(notes.size, 96);
+  assert.equal(songs.size, 16);
 });
