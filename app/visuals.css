@@ -706,7 +706,9 @@
 }
 .member-profile-header .friend-presence { justify-content:center; margin:8px 0; }
 .friend-presence.online {color:#95d7a7}
-.friend-presence.online i {height:7px;width:7px;flex:none;background:currentColor;border-radius:50%}
+.friend-presence i {height:7px;width:7px;flex:none;border:1px solid currentColor;border-radius:50%}
+.friend-presence.online i {background:currentColor}
+.presence-hint {margin:14px 0 0;line-height:1.55}
 .presence-setting {
  display:flex;
  align-items:center;

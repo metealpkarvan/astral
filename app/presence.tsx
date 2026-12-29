@@ -40,10 +40,12 @@ export function PresenceProvider({
       request?.abort();
       request = undefined;
       setData(null);
+      setFailed(!navigator.onLine);
     }
     async function tick() {
       clearTimeout(timer);
-      if (!active || request || document.visibilityState !== 'visible' || !navigator.onLine) return;
+      if (!active || request || document.visibilityState !== 'visible') return;
+      if (!navigator.onLine) return pause();
       const controller = (request = new AbortController());
       const timeout = setTimeout(() => controller.abort(), 10000);
       try {
@@ -97,21 +99,32 @@ export function PresenceProvider({
 
 export const usePresenceRefresh = () => useContext(Presence).refresh;
 
-export function FriendStatus({ member }: { member: Pick<Member, 'requestId' | 'connection'> }) {
+type Contact = Pick<Member, 'requestId' | 'connection'>;
+
+export function PresenceHint({ friends }: { friends: Contact[] }) {
   const { data } = useContext(Presence);
-  if (!data || member.connection !== 'accepted' || !member.requestId) return null;
-  const item = data.friends.find((f) => f.id === member.requestId);
-  if (!item || (!item.online && item.lastSeen === null)) return null;
+  if (!data) return null;
+  const known = new Set(data.friends.filter((f) => f.online || f.lastSeen !== null).map((f) => f.id));
+  if (!friends.some((m) => m.connection === 'accepted' && m.requestId && !known.has(m.requestId))) return null;
   return (
-    <span className={'friend-presence' + (item.online ? ' online' : '')}>
-      {item.online ? (
-        <>
-          <i aria-hidden="true" />
-          Çevrimiçi
-        </>
-      ) : (
-        lastSeenLabel(item.lastSeen!, data.now)
-      )}
+    <p className="tiny-note presence-hint">
+      Son görülme, arkadaşın Astral’ı paylaşım açıkken kullandığında görünür. Paylaşım kapalıysa gizli kalır.
+    </p>
+  );
+}
+
+export function FriendStatus({ member }: { member: Contact }) {
+  const { data, failed } = useContext(Presence);
+  if (member.connection !== 'accepted' || !member.requestId) return null;
+  const item = data?.friends.find((f) => f.id === member.requestId);
+  let label = 'Son görülme bilgisi yok';
+  if (!data) label = failed ? 'Durum alınamadı' : 'Durum yükleniyor…';
+  else if (item?.online) label = 'Çevrimiçi';
+  else if (item?.lastSeen != null) label = lastSeenLabel(item.lastSeen, data.now);
+  return (
+    <span className={'friend-presence' + (item?.online ? ' online' : '')}>
+      <i aria-hidden="true" />
+      {label}
     </span>
   );
 }

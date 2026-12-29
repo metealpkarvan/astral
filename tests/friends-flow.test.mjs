@@ -106,8 +106,11 @@ test('presence is private, opt-out persists, and a removed friend loses access',
  await call(a,'friends/requests','POST',{handle:'pulse_b'});
  const [{id}]=(await call(b,'friends')).incoming;
  assert.deepEqual((await pulse(a)).friends,[]);
- assert.deepEqual((await pulse(b)).friends,[]);
  await call(b,'friends/requests/'+id,'PATCH',{action:'accept'});
+ // No status is disclosed before the friend's first visit, even for accepted friends.
+ assert.deepEqual((await pulse(a)).friends,[]);
+ assert.equal((await call(a,'friends')).friends[0].requestId,id);
+ await call(b,path,'POST',{watch:false});
  assert.deepEqual((await pulse(a)).friends.map(f=>[f.id,f.online]),[[id,true]]);
  assert.equal((await pulse(b)).friends[0].online,true);
  assert.deepEqual((await pulse(c)).friends,[]);
