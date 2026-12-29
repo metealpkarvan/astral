@@ -46,3 +46,53 @@ test('sign-only guidance has no numeric ratings, and explicit degrees still enab
  assert.ok(signs.themes.filter(t=>t.basis==='signs').every(t=>t.summary&&t.detail&&t.yours&&t.theirs));
  const degrees=manualAnalysis(own,{signs:{Güneş:4},degrees:{Güneş:0}});assert.equal(degrees.comparison.basis,'aspects');assert.equal(degrees.person.placements[0].longitude,120);
 });
+
+test('daily ranges reproduce complete charts for every matching 5 minute sample, not a chosen hour',async()=>{
+ const {friendUpdates}=await import('../lib/friend-updates.ts');
+ const sky=skyFor('daily',new Date('2026-12-24T10:00:00Z'));
+ const result=manualAnalysis(own,{...input,dayPart:1},sky);
+ const scores=[];
+ for(let m=360;m<720;m+=5){
+  const clock=[Math.floor(m/60),m%60].map(v=>('0'+v).slice(-2)).join(':');
+  const chart=calculateChart({...other,birthTime:clock});
+  if(Object.entries(selected).every(([n,s])=>(n==='Yükselen'?zodiac(chart.ascendant).sign:chart.positions.find(p=>p.name===n).sign)===s)){
+   scores.push(friendUpdates(own,chart,compareCharts(own,chart),sky).energy);
+  }
+ }
+ assert.ok(scores.length>0);
+ const valid=scores.filter(v=>v!==null);
+ assert.deepEqual(result.dailyRange.energy,{min:Math.min(...valid),max:Math.max(...valid),totalSamples:scores.length,scoredSamples:valid.length});
+ assert.equal(result.person.exactChart,null);
+ assert.equal(result.dailyRange.date,'2026-12-24');
+ assert.ok(result.dailyRange.themes.every(t=>!t.text||t.range.scoredSamples===scores.length));
+});
+
+test('daily results refresh without changing general compatibility, including when no rising sign is given',async()=>{
+ const {dailyWindow}=await import('../lib/manual-daily-window.ts');
+ const data={birthDate:other.birthDate,location,dayPart:1};
+ const a=manualAnalysis(own,data,skyFor('daily',new Date('2026-12-24T12:00:00Z')));
+ const before=structuredClone(a.comparison);
+ const b=dailyWindow(own,a.comparison,a.samples,skyFor('daily',new Date('2026-12-25T12:00:00Z')));
+ assert.equal(b.date,'2026-12-25');
+ assert.equal(a.samples.length,72);
+ assert.deepEqual(b.times,['06:00–11:55']);
+ assert.notDeepEqual(b.themes,a.dailyRange.themes);
+ assert.deepEqual(before,a.comparison);
+ assert.ok(!b.themes.some(t=>t.key==='approach'));
+ assert.throws(()=>manualAnalysis(own,{...data,dayPart:4}));
+});
+
+test('unknown time respects local daylight saving transitions, contradictory signs and missing locations',()=>{
+ const sky=skyFor('daily');
+ const city={...location,latitude:52.52,longitude:13.40,timezone:'Europe/Berlin',name:'Berlin'};
+ for(const [birthDate,count] of [['2000-03-26',276],['2000-10-29',300]]){
+  const r=manualAnalysis(own,{birthDate,location:city},sky);
+  assert.equal(r.samples.length,count);
+  assert.equal(r.dailyRange.times.length,2);
+ }
+ const conflict=manualAnalysis(own,{...input,signs:{Güneş:0}},sky);
+ assert.equal(conflict.windowConflict,true);
+ assert.equal(conflict.dailyRange,null);
+ assert.equal(manualAnalysis(own,{birthDate:other.birthDate},sky).dailyRange,null);
+ assert.equal(manualAnalysis(own,{...input,birthTime:'10:15'},sky).dailyRange,null);
+});

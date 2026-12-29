@@ -4,6 +4,7 @@ import {calculateChart,positionsAt,signs,zodiac,planets,type Profile,type Sky} f
 import {chartPoints,comparePoints,energyAverage,type Compatibility,type CompatibilityTheme,type ChartPoint} from './synastry';
 import {relationshipVoices,themeCopy} from './synastry-copy';
 import {friendUpdatesFromPoints,type FriendUpdates} from './friend-updates';
+import {dailyWindow,type DailyWindow,type WindowSample} from './manual-daily-window';
 import {compareBirthWindow} from './manual-birth-window';
 import type {SharedChart} from './social';
 export const manualPlanetNames=['Güneş','Ay','Yükselen','Merkür','Venüs','Mars','Jüpiter','Satürn'] as const;
@@ -13,12 +14,12 @@ const degreeValues=z.object(Object.fromEntries(manualPlanetNames.map(n=>[n,z.num
 export const manualPersonSchema=z.object({
  name:z.string().trim().max(60).optional(),birthDate:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),birthTime:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
  location:z.object({name:z.string().trim().min(1).max(150),latitude:z.number().min(-89).max(89),longitude:z.number().min(-180).max(180),timezone:z.string().min(1).max(80)}).strict().optional(),
- signs:signValues.optional(),degrees:degreeValues.optional(),utcOffset:z.number().min(-840).max(840).optional(),
+ dayPart:z.number().int().min(0).max(3).optional(),signs:signValues.optional(),degrees:degreeValues.optional(),utcOffset:z.number().min(-840).max(840).optional(),
 }).strict();
 export type ManualPersonInput=z.infer<typeof manualPersonSchema>;
 export type ManualPlacement={name:string;glyph:string;sign:number;longitude:number|null;house?:number|null;source:'calculated'|'date-range'|'entered'};
 export type ManualPerson={name:string;placements:ManualPlacement[];exactChart:SharedChart|null;notes:string[]};
-export type ManualAnalysis={person:ManualPerson;comparison:Compatibility;updates:FriendUpdates|null;dailyCoverage:number};
+export type ManualAnalysis={windowConflict:boolean;samples:WindowSample[];dailyRange:DailyWindow|null;person:ManualPerson;comparison:Compatibility;updates:FriendUpdates|null;dailyCoverage:number};
 const shared=(c:SharedChart):SharedChart=>({positions:c.positions,ascendant:c.ascendant,midheaven:c.midheaven,houses:c.houses,aspects:c.aspects,elements:c.elements,unknownTime:c.unknownTime,warning:c.warning});
 function interval(input:ManualPersonInput,now:Date){
  const date=input.birthDate!;const day=DateTime.fromISO(date,{zone:input.location?.timezone||'UTC'});
@@ -86,7 +87,8 @@ export function manualAnalysis(yours:SharedChart,raw:ManualPersonInput,sky?:Sky,
  let comparison:Compatibility={...base,themes,basis,limited:count<8||basis!=='aspects',coverage:count,scoredCoverage:themes.filter(t=>t.score!==null).length,energy:energyAverage(themes),summary:basis==='aspects'?base.summary:`Karşılaştırma ${count} bilinen başlığa dayanıyor. ${exact?`${exact} başlık dereceye göre, diğerleri burçlara göre yorumlandı.`:'Gezegen dereceleri bilinmediği için yorumlar burçlara dayanır; genel bir yüzde üretilmez.'}`,
   placements:['identity','emotions','approach'].map((key,i)=>{const t=themes.find(t=>t.key===key)!;return {key:['sun','moon','asc'][i],label:t.planet,yours:t.yours,theirs:t.theirs,relation:t.relation,text:t.summary};})};
  const window=compareBirthWindow(yours,raw,comparison,now);if(window){person.notes.push(window.note);if(window.comparison)comparison=window.comparison;}
- return {person,comparison,...manualDailyUpdates(yours,person,comparison,sky)};
+ const samples=window?.samples??[];
+ return {person,comparison,windowConflict:window?.comparison===null,samples,dailyRange:dailyWindow(yours,comparison,samples,sky),...manualDailyUpdates(yours,person,comparison,sky)};
 }
 export function manualDailyUpdates(yours:SharedChart,person:ManualPerson,comparison:Compatibility,sky?:Sky):{updates:FriendUpdates|null;dailyCoverage:number}{
  const own=chartPoints(yours),known=person.placements.filter(p=>p.longitude!==null&&manualPlanetNames.includes(p.name as ManualPlanet)).map(p=>({name:p.name,longitude:p.longitude!}));

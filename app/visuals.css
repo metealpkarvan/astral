@@ -1,4 +1,5 @@
 /* Compact readings. The home summary uses none of these selectors. */
+.daily-window,
 .av-elements,
 .av-energy,
 .av-spread,
@@ -737,3 +738,15 @@
 .presence-setting input:checked::before {transform:translateX(18px);background:#152c1b}
 .presence-setting input:disabled {opacity:.4;cursor:wait}
 .presence-setting input:focus-visible {outline:2px solid #dfc395;outline-offset:4px}
+
+.daily-window {padding-block:24px}
+.daily-band {padding:15px 0;border-bottom:1px solid var(--av-rule)}
+.daily-band > div {display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15px}
+.daily-band strong {color:var(--accent-ink);white-space:nowrap;font:400 23px/1.2 var(--av-display)}
+.daily-band p,.daily-band small {display:block;margin:10px 0 0;line-height:1.5;color:#bbb}
+.daily-band p {font-size:14px}
+.daily-window .manual-data-note strong {font:400 16px/1.5 monospace;color:var(--accent-ink)}
+@media(max-width:370px){
+ .daily-window .av-energy {grid-template-columns:1fr;text-align:center}
+ .daily-window .av-dial {max-width:144px}
+}

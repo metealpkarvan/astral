@@ -36,6 +36,9 @@ test('save, retry, reload, edit and delete are private to the authenticated owne
  active={...users[0],sessionId:randomUUID()};const reloaded=(await call('manual-people'))[0];assert.deepEqual(reloaded.input,input);assert.deepEqual(manualAnalysis(own,reloaded.input).comparison,manualAnalysis(own,input).comparison);
  const modified={name:'Yeni ad',signs:{Güneş:6,Ay:2,Yükselen:7}};await call(path,'PUT',modified);assert.equal((await call('manual-people')).length,1);assert.deepEqual((await call('manual-people'))[0].input,modified);
  const baseline=manualAnalysis(own,modified).comparison;const today=manualAnalysis(own,input,skyFor('daily',new Date('2026-10-13T09:00:00Z'))),tomorrow=manualAnalysis(own,input,skyFor('daily',new Date('2026-10-14T09:00:00Z')));assert.deepEqual(today.comparison,tomorrow.comparison);assert.equal(tomorrow.updates.date,'2026-10-14');assert.equal(baseline.energy,null);assert.equal(baseline.basis,'signs');
+ const approx={birthDate:'1999-08-12',location:{name:'Edirne',latitude:41.6771,longitude:26.5557,timezone:'Europe/Istanbul'},dayPart:1};
+ await call(path,'PUT',approx);
+ assert.deepEqual((await call('manual-people'))[0].input,approx);
  await call(path,'DELETE');assert.deepEqual(await call('manual-people'),[]);
 });
 test('partial fields stay optional, invalid and owner-supplied fields are rejected',async()=>{

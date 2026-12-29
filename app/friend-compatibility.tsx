@@ -1,6 +1,6 @@
 import type { Compatibility, CompatibilityTheme, SharedAspect, ScoreRange } from '@/lib/synastry';
 import { compatibilityTopic, openAssistant } from '@/lib/assistant-bridge';
-const rangeLabel = (range: ScoreRange) =>
+export const rangeLabel = (range: ScoreRange) =>
   range.min === range.max ? `~%${range.min}` : `~%${range.min}–${range.max}`;
 const tones = { supportive: 'Daha akıcı', challenging: 'Farklı ritimler', neutral: 'Dengeli veya karışık' };
 export function EnergyScore({
@@ -8,14 +8,16 @@ export function EnergyScore({
   baseline,
   summary,
   range,
+  daily = false,
 }: {
   value: number | null;
   baseline?: number | null;
   summary: string;
   range?: ScoreRange;
+  daily?: boolean;
 }) {
   const score = range?.max ?? value;
-  const title = range
+  const title = daily ? 'Bugünkü uyumunuz' : range
     ? 'Olası uyum aralığı'
     : baseline === undefined
       ? 'Genel enerji uyumu'
@@ -80,7 +82,9 @@ export function EnergyScore({
         )}
         <small>
           {range
-            ? `${range.totalSamples} olası saatten ${range.scoredSamples} tanesi puanlandı.`
+            ? daily
+              ? `${range.scoredSamples} / ${range.totalSamples} saat örneği puanlandı.`
+              : `${range.totalSamples} olası saatten ${range.scoredSamples} tanesi puanlandı.`
             : score === null
               ? 'Mevcut bilgilerle yüzde hesaplanamıyor.'
               : 'Sembolik puan · 100 üzerinden'}
