@@ -43,6 +43,10 @@ function Launcher({ show }: { show: () => void }) {
     left: number;
     top: number;
     moving: boolean;
+    limits: ReturnType<typeof bounds>;
+    nextLeft: number;
+    nextTop: number;
+    frame: number | null;
   } | null>(null);
   const moved = useRef(false);
   const spot = useRef<Spot>({ side: 'right', ratio: 1 });
@@ -62,16 +66,20 @@ function Launcher({ show }: { show: () => void }) {
     };
   }
   function place(save = false) {
+    if (drag.current) return;
     const el = button.current;
     if (!el) return;
     const { side, ratio } = spot.current;
     const b = bounds();
-    el.style.left = b[side] + 'px';
-    el.style.top = b.top + (b.bottom - b.top) * ratio + 'px';
+    el.style.transform = translate(b[side], b.top + (b.bottom - b.top) * ratio);
+    el.dataset.placed = 'true';
     if (save)
       try {
         localStorage.setItem('astral.orbit', JSON.stringify(spot.current));
       } catch {}
+  }
+  function translate(x: number, y: number) {
+    return 'translate3d(' + Math.round(x) + 'px,' + Math.round(y) + 'px,0)';
   }
   const replaceSpot = useEffectEvent(() => place());
   useEffect(() => {
@@ -85,6 +93,8 @@ function Launcher({ show }: { show: () => void }) {
     window.addEventListener('resize', update);
     window.addEventListener('pageshow', update);
     return () => {
+      const frame = drag.current?.frame;
+      if (frame != null) cancelAnimationFrame(frame);
       window.removeEventListener('resize', update);
       window.removeEventListener('pageshow', update);
     };
@@ -94,7 +104,7 @@ function Launcher({ show }: { show: () => void }) {
     const el = e.currentTarget;
     const { left, top } = el.getBoundingClientRect();
     moved.current = false;
-    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, left, top, moving: false };
+    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, left, top, moving: false, limits: bounds(), nextLeft:left, nextTop:top, frame:null };
     el.setPointerCapture(e.pointerId);
   }
   function move(e: PointerEvent<HTMLButtonElement>) {
@@ -103,25 +113,29 @@ function Launcher({ show }: { show: () => void }) {
     const dx = e.clientX - p.x,
       dy = e.clientY - p.y;
     if (!p.moving && Math.hypot(dx, dy) < 6) return;
-    moved.current = p.moving = true;
-    const b = bounds(),
-      el = e.currentTarget;
-    el.dataset.moving = 'true';
-    el.style.left = Math.max(b.left, Math.min(b.right, p.left + dx)) + 'px';
-    el.style.top = Math.max(b.top, Math.min(b.bottom, p.top + dy)) + 'px';
+    const el = e.currentTarget;
+    if (!p.moving) {
+      moved.current = p.moving = true;
+      el.dataset.moving = 'true';
+    }
+    p.nextLeft = Math.max(p.limits.left, Math.min(p.limits.right, p.left + dx));
+    p.nextTop = Math.max(p.limits.top, Math.min(p.limits.bottom, p.top + dy));
+    if (p.frame === null) p.frame = requestAnimationFrame(() => {
+      p.frame = null;
+      el.style.transform = translate(p.nextLeft, p.nextTop);
+    });
   }
   function stop(e: PointerEvent<HTMLButtonElement>) {
     const p = drag.current;
     if (!p || p.id !== e.pointerId) return;
     drag.current = null;
     if (!p.moving) return;
-    const el = e.currentTarget,
-      b = bounds();
-    const rect = el.getBoundingClientRect();
-    delete el.dataset.moving;
+    if (p.frame !== null) cancelAnimationFrame(p.frame);
+    const b = p.limits;
+    delete e.currentTarget.dataset.moving;
     spot.current = {
-      side: rect.left < (b.right + b.left) / 2 ? 'left' : 'right',
-      ratio: Math.max(0, Math.min(1, (rect.top - b.top) / Math.max(1, b.bottom - b.top))),
+      side: p.nextLeft < (b.right + b.left) / 2 ? 'left' : 'right',
+      ratio: Math.max(0, Math.min(1, (p.nextTop - b.top) / Math.max(1, b.bottom - b.top))),
     };
     place(true);
   }
@@ -177,7 +191,8 @@ export function Assistant({ profile, signedIn }: { profile: Profile | null; sign
     window.addEventListener('astral:ask', launch);
     return () => window.removeEventListener('astral:ask', launch);
   }, []);
-  const chart = useMemo(() => (profile ? calculateChart(profile) : null), [profile]);
+  const mounted = open !== null;
+  const chart = useMemo(() => (mounted && profile ? calculateChart(profile) : null), [profile, mounted]);
 
   return (
     <>

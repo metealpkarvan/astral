@@ -9,6 +9,7 @@ import {calculateChart,degreeLabel,signs,type Profile,type Sky} from '@/lib/astr
 import {defaultPlaces,type Place} from '@/lib/places';
 import {manualAnalysis,manualDailyUpdates,manualPlanetNames,type ManualPlanet,type ManualPersonInput,type ManualAnalysis} from '@/lib/manual-compatibility';
 import {FriendCompatibility} from './friend-compatibility';
+import {analyzePerson} from './manual-task';
 import {dailyWindow} from '@/lib/manual-daily-window';
 import {DailyWindowView} from './manual-daily-window';
 import {FriendDailyUpdates} from './friend-updates';
@@ -47,6 +48,8 @@ export function ManualCompatibility({profile,initialSky,onSetup}:{profile:Profil
  const [name,setName]=useState(''),[birthDate,setDate]=useState(''),[birthTime,setTime]=useState(''),[query,setQuery]=useState(''),[place,setPlace]=useState<Place|undefined>(),[utcOffset,setOffset]=useState('');
  const [known,setKnown]=useState<Partial<Record<ManualPlanet,string>>>({}),[degrees,setDegrees]=useState<Partial<Record<ManualPlanet,string>>>({}),[submitted,setSubmitted]=useState<{input:ManualPersonInput;chart?:ReturnType<typeof calculateChart>;analysis?:ManualAnalysis}|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [people,setPeople]=useState<SavedManualPerson[]>([]),[listBusy,setListBusy]=useState(true),[storeError,setStoreError]=useState(''),[saving,setSaving]=useState(false),[deleting,setDeleting]=useState(''),[recordId,setRecordId]=useState<string|null>(null),[deleteTarget,setDeleteTarget]=useState<SavedManualPerson|null>(null);
+ const task=useRef<AbortController|null>(null);
+ useEffect(()=>()=>task.current?.abort(),[profile]);
  const writeId=useRef<string|null>(null);
  useEffect(()=>{const controller=new AbortController();fetch('/api/manual-people',{credentials:'same-origin',cache:'no-store',signal:controller.signal}).then(async r=>{const data=await r.json() as SavedManualPerson[] & {error?:string};if(!r.ok)throw new Error(data.error||'Kaydedilen kişiler yüklenemedi.');return data as SavedManualPerson[];}).then(data=>{if(!controller.signal.aborted)setPeople(data);}).catch(e=>{if(!controller.signal.aborted)setStoreError(e instanceof Error?e.message:'Kaydedilen kişiler yüklenemedi.');}).finally(()=>{if(!controller.signal.aborted)setListBusy(false);});return()=>controller.abort();},[]);
  const {sky,current,error:skyError,retry}=useSky('daily',initialSky);
@@ -56,18 +59,38 @@ export function ManualCompatibility({profile,initialSky,onSetup}:{profile:Profil
   dailyRange:dailyWindow(chart,analysis.comparison,analysis.samples,current?sky:undefined),
   ...manualDailyUpdates(chart,analysis.person,analysis.comparison,current?sky:undefined)}:null,[analysis,chart,sky,current]);
  function input():ManualPersonInput{return {name,...(birthDate&&place&&!birthTime&&dayPart!==''&&!Object.values(degrees).some(Boolean)?{dayPart:Number(dayPart)}:{}),...(birthDate?{birthDate}:{}),...(birthTime?{birthTime}:{}),...(place?{location:{name:place.name,latitude:place.latitude,longitude:place.longitude,timezone:place.timezone}}:{}),...(utcOffset?{utcOffset:Number(utcOffset)}:{}),signs:Object.fromEntries(manualPlanetNames.filter(p=>known[p]!==undefined&&known[p]!=='').map(p=>[p,Number(known[p])])),degrees:Object.fromEntries(manualPlanetNames.filter(p=>degrees[p]!==undefined&&degrees[p]!=='').map(p=>[p,Number(degrees[p])]))};}
- async function submit(e:React.FormEvent){e.preventDefault();if(!chart)return;setError('');setBusy(true);try{await new Promise(resolve=>setTimeout(resolve,0));const data=input();setSubmitted({input:data,chart,analysis:manualAnalysis(chart,data)});window.scrollTo({top:0,behavior:'instant'});}catch(e){setError(e instanceof Error?('issues' in e?'Girdiğin tarih, saat veya dereceyi kontrol et. Boş alanlar zorunlu değil.':e.message):'Bilgileri kontrol et.');}finally{setBusy(false);}}
+ async function analyze(data:ManualPersonInput){
+  if(!chart)return;
+  task.current?.abort();
+  const controller=task.current=new AbortController();
+  setError('');setBusy(true);
+  try {
+   const analysis=await analyzePerson(chart,data,controller.signal);
+   if(controller.signal.aborted)return;
+   setSubmitted({input:data,chart,analysis});
+   window.scrollTo({top:0,behavior:'instant'});
+  } catch(e){
+   if(!controller.signal.aborted){
+    setSubmitted(null);
+    setError(e instanceof Error?('issues' in e?'Girdiğin tarih, saat veya dereceyi kontrol et.':e.message):'Bilgileri kontrol et.');
+   }
+  } finally {
+   if(task.current===controller){task.current=null;setBusy(false);}
+  }
+ }
+ function submit(e:React.FormEvent){e.preventDefault();void analyze(input());}
  function fill(data:ManualPersonInput){setDayPart(data.dayPart===undefined?'':String(data.dayPart));setName(data.name||'');setDate(data.birthDate||'');setTime(data.birthTime||'');setQuery(data.location?.name||'');setPlace(data.location?{...data.location,country:'',region:''}:undefined);setOffset(data.utcOffset===undefined?'':String(data.utcOffset));setKnown(Object.fromEntries(Object.entries(data.signs||{}).map(([p,v])=>[p,String(v)])));setDegrees(Object.fromEntries(Object.entries(data.degrees||{}).map(([p,v])=>[p,String(v)])));setError('');setStoreError('');setDeleteTarget(null);}
- function open(person:SavedManualPerson){fill(person.input);setRecordId(person.id);writeId.current=person.id;setSubmitted({input:person.input});window.scrollTo({top:0,behavior:'instant'});}
- function newPerson(){fill({});setRecordId(null);writeId.current=null;setSubmitted(null);window.scrollTo({top:0,behavior:'instant'});}
+ function open(person:SavedManualPerson){fill(person.input);setRecordId(person.id);writeId.current=person.id;void analyze(person.input);}
+ function newPerson(){task.current?.abort();fill({});setRecordId(null);writeId.current=null;setSubmitted(null);window.scrollTo({top:0,behavior:'instant'});}
  async function savePerson(data:ManualPersonInput){if(saving)return;setSaving(true);setStoreError('');const id=writeId.current||crypto.randomUUID();writeId.current=id;try{const person=await api<SavedManualPerson>(`manual-people/${id}`,'PUT',data);setPeople(prev=>[person,...prev.filter(p=>p.id!==id)]);setRecordId(id);fill(person.input);if(submitted)setSubmitted({...submitted,input:person.input});toast.success('Kişi hesabına kaydedildi.');}catch(e){setStoreError(e instanceof Error?e.message:'Kişi kaydedilemedi.');}finally{setSaving(false);}}
  async function removePerson(person:SavedManualPerson){setDeleting(person.id);setStoreError('');try{await api(`manual-people/${person.id}`,'DELETE');setPeople(prev=>prev.filter(p=>p.id!==person.id));if(recordId===person.id)newPerson();setDeleteTarget(null);toast.success('Kayıt silindi.');}catch(e){setStoreError(e instanceof Error?e.message:'Kayıt silinemedi.');}finally{setDeleting('');}}
  const currentInput=submitted?.input||input(),stored=people.find(p=>p.id===recordId),isStored=!!stored&&JSON.stringify(stored.input)===JSON.stringify(currentInput);
- const library=<section className="manual-library"><div className="manual-library-heading"><h2>Kaydedilen kişiler</h2><button className="editorial-link" disabled={saving||!!deleting} onClick={newPerson}>Yeni kişi +</button></div>{listBusy?<p className="tiny-note" role="status">Kayıtların yükleniyor…</p>:people.length?<ManualPeopleList people={people} disabled={saving||!!deleting} onOpen={open} onDelete={setDeleteTarget}/>:<p className="tiny-note">Henüz kişi kaydetmedin. Bilgileri girdikten sonra “Kişiyi kaydet” seçeneğini kullan.</p>}{deleteTarget&&<div className="manual-delete-confirm" role="alert"><p>{deleteTarget.input.name||'Bu kişi'} kaydını silmek istiyor musun?</p><div><button className="button" disabled={!!deleting} onClick={()=>void removePerson(deleteTarget)}>Kaydı sil</button><button className="button text" disabled={!!deleting} onClick={()=>setDeleteTarget(null)}>Vazgeç</button></div></div>}{storeError&&<p className="error" role="alert">{storeError}</p>}</section>;
+ const library=<section className="manual-library"><div className="manual-library-heading"><h2>Kaydedilen kişiler</h2><button className="editorial-link" disabled={saving||!!deleting} onClick={newPerson}>Yeni kişi +</button></div>{listBusy?<p className="tiny-note" role="status">Kayıtların yükleniyor…</p>:people.length?<ManualPeopleList people={people} disabled={busy||saving||!!deleting} onOpen={open} onDelete={setDeleteTarget}/>:<p className="tiny-note">Henüz kişi kaydetmedin. Bilgileri girdikten sonra “Kişiyi kaydet” seçeneğini kullan.</p>}{deleteTarget&&<div className="manual-delete-confirm" role="alert"><p>{deleteTarget.input.name||'Bu kişi'} kaydını silmek istiyor musun?</p><div><button className="button" disabled={!!deleting} onClick={()=>void removePerson(deleteTarget)}>Kaydı sil</button><button className="button text" disabled={!!deleting} onClick={()=>setDeleteTarget(null)}>Vazgeç</button></div></div>}{storeError&&<p className="error" role="alert">{storeError}</p>}</section>;
  const saveButton=<button type="button" className="button manual-save-button" disabled={listBusy||saving||busy||!!deleting||isStored} onClick={()=>void savePerson(currentInput)}>{saving?<Loader2 className="spin" size={17}/>:isStored?<Check size={17}/>:<Bookmark size={17}/>} {saving?'Kaydediliyor…':isStored?'Hesabında kayıtlı':stored?'Kaydı güncelle':'Kişiyi kaydet'}</button>;
  if(!chart)return <>{library}<section className="editorial-empty"><span className="mono-label">MANUEL UYUM</span><h2>Önce kendi haritanı ekle.</h2><p>Girdiğin kişiyi kendi kayıtlı haritanla karşılaştıracağız. Karşı tarafın hesabı veya arkadaşlık isteği gerekmiyor.</p><button className="deep-button" onClick={onSetup}>KENDİ PROFİLİMİ TAMAMLA</button></section></>;
+ if(result&&busy)return <>{library}<p role="status" className="loading"><Loader2 size={17} className="spin"/>Uyum hesaplanıyor…</p></>;
  if(result)return <>{library}<div className="manual-result-actions"><button className="back-link" disabled={saving||!!deleting} onClick={()=>setSubmitted(null)}><ArrowLeft size={18}/>Bilgileri düzenle</button>{saveButton}</div>{skyError&&<button className="editorial-link" onClick={retry}>Günlük veriler alınamadı · Tekrar dene</button>}<ManualResultView result={result} sky={sky}/></>;
- return <>{library}<section className="manual-compatibility"><div className="editorial-title"><span className="mono-label">ARKADAŞ OLMADAN KARŞILAŞTIR</span><h1>Bildiğin bilgiler yeter.</h1><p>Doğum bilgilerini, bildiğin burçları veya ikisini birlikte gir. Her alan isteğe bağlı; bildiğin tek bir yerleşimle de başlayabilirsin.</p></div><form onSubmit={submit}>
+ return <>{library}<section className="manual-compatibility"><div className="editorial-title"><span className="mono-label">ARKADAŞ OLMADAN KARŞILAŞTIR</span><h1>Bildiğin bilgiler yeter.</h1><p>Doğum bilgilerini, bildiğin burçları veya ikisini birlikte gir. Her alan isteğe bağlı; bildiğin tek bir yerleşimle de başlayabilirsin.</p></div><form onSubmit={submit} onChange={()=>task.current?.abort()} aria-busy={busy}>
   <div className="field"><label htmlFor="manual-name">Bu kişiye ne diyelim? <small>isteğe bağlı</small></label><input id="manual-name" value={name} maxLength={60} onChange={e=>setName(e.target.value)} placeholder="İsim veya bir takma ad" autoComplete="off"/></div>
   <div className="form-grid space-top"><div className="field"><label htmlFor="manual-date">Doğum tarihi <small>isteğe bağlı</small></label><input id="manual-date" type="date" value={birthDate} onChange={e=>setDate(e.target.value)} min="1900-01-01" max={new Date().toLocaleDateString('en-CA',{timeZone:'Europe/Istanbul'})}/></div><div className="field"><label htmlFor="manual-time">Doğum saati <small>isteğe bağlı</small></label><input id="manual-time" type="time" value={birthTime} onChange={e=>setTime(e.target.value)}/><small>Bilmiyorsan boş bırak.</small></div></div>
   <ManualPlace query={query} onQuery={setQuery} onSelect={setPlace}/>{place&&<p className="tiny-note">✓ {place.name} · {place.timezone}</p>}

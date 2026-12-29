@@ -9,7 +9,7 @@ export function PeriodMood({sky,sign=null,scores}:{sky:Sky;sign?:number|null;sco
   <p className="mood-caption mono-label">{scores?'HARİTANA GÖRE · DÖNEMİN MODU':sign===null?'GÖKYÜZÜNÜN MODU':`${signs[sign].name.toLocaleUpperCase('tr')} · DÖNEMİN MODU`}</p>
   <div className="mood-grid">{ratings.map(({key,label,value,tone})=><div className="mood-item" key={key}>
    <span className="mood-label">{label}</span><span className="mood-value">%{value}</span>
-   <div className="mood-track" role="meter" aria-label={`${label} sembolik puanı`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value} aria-valuetext={`Yüzde ${value}`}><span style={{width:`${value}%`}}/></div><span className="mood-tone">{toneLabels[tone]}</span>
+   <div className="mood-track" role="meter" aria-label={`${label} sembolik puanı`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value} aria-valuetext={`Yüzde ${value}`}><span style={{transform:`scaleX(${value/100})`}}/></div><span className="mood-tone">{toneLabels[tone]}</span>
   </div>)}</div>
   <details className="mood-method"><summary>Puanlar neye dayanıyor?</summary>
    <p>50 nötr tabandır; belirgin açı yoksa veya destek ile gerilim dengedeyse bu değer görünür. Destekleyici açılar puanı yükseltir, zorlayıcı açılar düşürür. Yoğun hareketlilik tek başına yüksek puan anlamına gelmez. Kavuşum gezegen çiftine göre değerlendirilir; Uranüs veya Neptün kavuşumları otomatik olumlu sayılmaz. Katsayılar Astral’in model seçimleridir, ölçülmüş başarı oranı değildir. Hafta ve ay değerleri, dönemdeki günlük puanların ortalamasıdır.</p>

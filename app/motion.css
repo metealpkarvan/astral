@@ -1,0 +1,93 @@
+/* Keep fixed navigation and overlays outside the page's entrance animation. */
+:root {
+  --astral-ease: cubic-bezier(.2, .72, .25, 1);
+  --astral-quick: 155ms;
+}
+.page { animation: none }
+.mood-track > span { transform-origin: left; transition: none }
+:is(.bottom-nav, .header-nav) a,
+:is(.friends-mode, .feed-tabs, .chart-view-tabs, .tarot-spread-switch, .world-focus) button,
+[data-slot="tabs-trigger"] {
+  transition-property: color, background-color, border-color;
+  transition-duration: var(--astral-quick);
+}
+@keyframes astral-arrive {
+  from { opacity: .68; transform: translateY(5px) }
+  to { opacity: 1; transform: none }
+}
+@keyframes astral-fade { from { opacity: .52 } to { opacity: 1 } }
+@keyframes astral-sheet {
+  from { opacity: .4; transform: translateY(18px) }
+  to { opacity: 1; transform: none }
+}
+@keyframes astral-select {
+  from { opacity: .6; transform: scale(.94) }
+  to { opacity: 1; transform: none }
+}
+@keyframes astral-wait { from { opacity: 0 } to { opacity: 1 } }
+@media (prefers-reduced-motion: no-preference) {
+  /* Animate the arriving content once. No exit delay and no full-page snapshots. */
+  .page { animation: astral-fade 145ms var(--astral-ease) }
+  :is(.you-tabs, .friend-tab-list) ~ [data-slot="tabs-content"][data-state="active"],
+  #life-result, .home-deep, .manual-result, .tarot-interpretation,
+  .friends-screen > .friend-profile:not(.manual-result),
+  .friends-screen > div:not([hidden]) > .manual-compatibility,
+  .orbit-turn:last-child {
+    animation: astral-arrive 185ms var(--astral-ease);
+  }
+  .portrait-wheel, .av-matrix, .feed-list, .day-glance[data-guide-current="true"] .glance-copy {
+    animation: astral-fade var(--astral-quick) var(--astral-ease);
+  }
+  .page > .loading { animation: astral-wait 115ms ease-out 90ms backwards }
+  .orbit-panel[open] { animation: astral-sheet 205ms var(--astral-ease) }
+  .orbit-panel[open]::backdrop { animation: astral-wait 175ms ease-out }
+  [data-slot$="dialog-content"][data-state="open"] { animation-duration: 185ms; animation-timing-function: var(--astral-ease) }
+  [data-slot$="dialog-content"][data-state="closed"],
+  [data-slot$="dialog-overlay"][data-state="closed"] { animation-duration: 125ms }
+  .mood-track > span { transition: transform 250ms var(--astral-ease) }
+  .tarot-pick-order, .spread-slot.chosen { animation: astral-select 175ms var(--astral-ease) }
+  :is(.button, .deep-button, .world-focus button, .orbit-icon, .tarot-spread-switch button) {
+    transition: transform 135ms var(--astral-ease), color 155ms, background-color 155ms, border-color 155ms;
+  }
+  :is(.button, .deep-button, .world-focus button, .orbit-icon, .tarot-spread-switch button):active:not(:disabled) {
+    transform: scale(.976);
+    transition-duration: 65ms;
+  }
+}
+
+/* Each indicator is anchored in the first grid cell, including iOS safe-area padding. */
+@supports selector(:has(> button)) {
+  .friends-mode, .feed-tabs, .you-tabs { position: relative }
+  :is(.bottom-nav, .friends-mode, .feed-tabs, .you-tabs, .friend-tab-list)::after {
+    content: '';
+    position: absolute;
+    grid-column: 1 / 2;
+    grid-row: 1 / 2;
+    pointer-events: none;
+    height: 2px;
+    inset: auto 0 0;
+    background: #eee;
+    transform: translateX(var(--rail-shift, 0%));
+    transition: transform 210ms var(--astral-ease);
+  }
+  .bottom-nav::after {
+    top: 0;
+    bottom: auto;
+    background: linear-gradient(#eee, #eee) center / 20px 2px no-repeat;
+  }
+  .bottom-nav a[aria-current=page]::before { display: none }
+  :is(.friends-mode, .feed-tabs) > button.active,
+  :is(.you-tabs, .friend-tab-list) > [data-slot=tabs-trigger][data-state=active] {
+    border-bottom-color: transparent !important;
+  }
+  :is(.friends-mode, .feed-tabs, .bottom-nav, .you-tabs, .friend-tab-list):has(> :nth-child(2):is(.active, [data-state=active], [aria-current=page])) { --rail-shift: 100% }
+  :is(.bottom-nav, .you-tabs, .friend-tab-list):has(> :nth-child(3):is([data-state=active], [aria-current=page])) { --rail-shift: 200% }
+  .bottom-nav:has(> :nth-child(4)[aria-current=page]) { --rail-shift: 300% }
+  .bottom-nav:has(> :nth-child(5)[aria-current=page]) { --rail-shift: 400% }
+}
+@media (hover: none), (prefers-reduced-motion: reduce) {
+  .deck-card:hover:not(:disabled) { transform: none }
+}
+@media (prefers-reduced-motion: reduce) {
+  .orbit-panel[open]::backdrop { animation: none }
+}

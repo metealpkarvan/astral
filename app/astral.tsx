@@ -53,9 +53,23 @@ const menu=[
 ] as const;
 function mainSection(view:View){return view==='tarot'?'tarot':['profile','you','chart','world','reading','wrapped'].includes(view)?'you':['community','experts','producer','admin'].includes(view)?'community':view==='friends'?'friends':'discover';}
 
+// Warm only the requested section. Never issue API requests on hover or focus.
+const sectionLoaders = {
+ friends: () => import('./friends'),
+ you: () => import('./you'),
+ community: () => import('./community'),
+ tarot: () => import('./tarot'),
+};
+function warmSection(id: typeof menu[number]['id']) {
+ if (id === 'discover' || (navigator as Navigator & {connection?:{saveData?:boolean}}).connection?.saveData) return;
+ void sectionLoaders[id]().catch(() => {});
+}
+
 function SectionNav({view,mobile=false}:{view:View;mobile?:boolean}) {
  return <nav className={mobile?'bottom-nav':'header-nav'} aria-label={mobile?'Alt menü':'Ana menü'}>
-  {menu.map(({id,label})=><a key={id} href={`#${id}`} aria-current={mainSection(view)===id?'page':undefined} onClick={event=>{
+  {menu.map(({id,label})=><a key={id} href={`#${id}`} aria-current={mainSection(view)===id?'page':undefined}
+   onPointerDown={()=>warmSection(id)} onFocus={()=>warmSection(id)}
+   onPointerEnter={e=>{if(e.pointerType==='mouse')warmSection(id)}} onClick={event=>{
    if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
    event.preventDefault();
    navigate(id);
@@ -98,7 +112,7 @@ function setupSocial(){go('profile')}
 async function deleteAccount(){await api('profile','DELETE');setProfile(null);setBirthDraft(null);setSocial(null);setApplication(null);void refreshExperts();}
 const periodControls=<PeriodTabs period={period} onChange={setPeriod}/>;
 return <PresenceProvider enabled={!!user&&!!social} watch={view==='friends'}><Toaster theme="dark" richColors position="bottom-right"/><a href="#main-content" className="skip-link" onClick={e=>{e.preventDefault();document.getElementById('main-content')?.focus();}}>İçeriğe geç</a><header className="site-header"><button className="brand" onClick={()=>go('discover')} aria-label="Astral ana sayfa"><Sparkles size={27} strokeWidth={1.2}/>astral<span className="brand-star">✦</span></button><SectionNav view={view}/><div className="header-actions"><button className="button text header-producer" onClick={()=>user?go('producer'):setAuth('producer')}>{application?'Üretici paneli':'Üretici ol'}</button>{admin&&<button className="icon-button" title="Metealp yönetim paneli" aria-label="Yönetim paneli" onClick={()=>go('admin')}><ShieldCheck size={20}/></button>}<button className="button" onClick={()=>user?go('profile'):setAuth('login')}><UserRound size={15}/>{user?'Hesabım':'Giriş yap'}</button>{!user&&<button className="button primary header-register" onClick={()=>setAuth('register')}>Kayıt ol</button>}</div></header>
-<main className="page" id="main-content" ref={mainRef} tabIndex={-1}>
+<main key={sectionKey} className="page" id="main-content" ref={mainRef} tabIndex={-1}>
 {view==='discover'&&<Home sky={sky} profile={birthDraft||profile} period={period} onPeriod={setPeriod} onNavigate={v=>go(v as View)} busy={skyBusy} error={skyError} updatedAt={skyUpdatedAt} current={skyCurrent} onRetry={retrySky}/>}
 {view==='wrapped'&&(accountLoading?<Loading/>:accountError?<ErrorBox error={accountError} retry={refreshAccount}/>:<Wrapped profile={birthDraft||profile} onClose={()=>go('discover')}/>)}
 {view==='reading'&&(accountLoading?<Loading/>:accountError?<ErrorBox error={accountError} retry={refreshAccount}/>:<LifeReading onActiveProfile={setReadingProfile} profile={birthDraft||profile} userId={user?.id} saved={!!profile&&(!birthDraft||JSON.stringify(profile)===JSON.stringify(birthDraft))} onAuth={()=>setAuth('login')}/>)}

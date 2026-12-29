@@ -8,6 +8,7 @@ import './assistant.css';
 import './events.css';
 import './wrapped.css';
 import './visuals.css';
+import './motion.css';
 export const metadata: Metadata = {
   title:'Astral — Gökyüzünün rehberliğinde', applicationName:'Astral',
   description:'Doğum haritanı keşfet, gökyüzünün güncel hareketlerini takip et ve tarot kartlarını seç. Astroloji, tarot ve onaylı uzmanlar Astral’de.',

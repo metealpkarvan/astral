@@ -138,7 +138,7 @@ export default function LifeReading(props: Props) {
   function change(next: Profile | null) {
     setPerson(next);
     setEditing(true);
-    window.scrollTo(0, 0);
+    window.scrollTo({ top: 0, behavior: 'instant' });
     if (!next) setRemember(false);
   }
   if (editing || !reading || !person)
@@ -179,7 +179,7 @@ export default function LifeReading(props: Props) {
               } else if (!props.userId && !remember && person && restore()) forget();
               setPerson(p);
               setEditing(false);
-              window.scrollTo(0, 0);
+              window.scrollTo({ top: 0, behavior: 'instant' });
             }}
           />
           {!props.userId && (
@@ -274,10 +274,16 @@ function Report({
   }
   function go(i: number) {
     setTab(i);
-    document
-      .querySelectorAll<HTMLElement>('.life-nav button')
-      [i]?.scrollIntoView({ block: 'nearest', inline: 'center' });
-    window.scrollTo(0, 0);
+    const bar = document.querySelector<HTMLElement>('.life-nav');
+    const item = bar?.querySelectorAll('button')[i];
+    if (bar && item) {
+      const offset = item.getBoundingClientRect().left - bar.getBoundingClientRect().left;
+      bar.scrollTo({
+        left: bar.scrollLeft + offset - (bar.clientWidth - item.offsetWidth) / 2,
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+      });
+    }
+    window.scrollTo({ top: 0, behavior: 'instant' });
     requestAnimationFrame(() => document.getElementById('life-result')?.focus({ preventScroll: true }));
   }
   function ask(text: string) {
@@ -314,7 +320,7 @@ function Report({
           </button>
         ))}
       </nav>
-      <section id="life-result" tabIndex={-1}>
+      <section key={tab} id="life-result" tabIndex={-1}>
         {tab !== 0 && (
           <>
             <span className="mono-label">

@@ -20,10 +20,12 @@
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
-  transition:
-    left 0.18s ease,
-    box-shadow 0.2s;
+
   padding: 0;
+}
+.orbit-launch[data-placed] {
+  inset: 0 auto auto 0;
+  transition: transform 200ms cubic-bezier(.2,.75,.25,1);
 }
 .orbit-launch[data-moving] {
   cursor: grabbing;
@@ -364,7 +366,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .orbit-launch {
+  .orbit-launch[data-placed] {
     transition: none;
   }
 }

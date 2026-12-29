@@ -7,9 +7,12 @@ import type { FriendsData,Member,SocialSettings } from '@/lib/social';
 import {FriendStatus,PresenceHint,PresenceSetting,usePresenceRefresh} from './presence';
 import { api } from './forms';
 import { MemberAvatar } from './portrait';
-import { ManualCompatibility } from './manual-compatibility';
+import dynamic from 'next/dynamic';
 import type { Profile,Sky } from '@/lib/astrology';
 import { FriendProfile,type FriendTab } from './friend-profile';
+const ManualCompatibility=dynamic(()=>import('./manual-compatibility').then(m=>m.ManualCompatibility),{
+ loading:()=> <p className="loading" role="status">Manuel uyum açılıyor…</p>
+});
 const errorText=(e:unknown)=>e instanceof Error?e.message:'İşlem tamamlanamadı.';
 export function Friends({signedIn,social,onAuth,onSetup,profile,sky}:{profile:Profile|null;sky:Sky;signedIn:boolean;social:SocialSettings|null;onAuth:()=>void;onSetup:()=>void}){
  const refreshPresence=usePresenceRefresh();
