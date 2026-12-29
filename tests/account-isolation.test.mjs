@@ -16,12 +16,17 @@ test('profiles stay private across account switches, reloads and sign-out',async
     assert.equal((await call('me')).status,401);
     active=users[0];
     assert.equal((await call('profile','PUT',profile)).status,200);
+    const handle='test_'+fixture.replaceAll('-','').slice(0,14);
+    const settings={handle,displayName:'Test User',bio:'Test',discoverable:false,shareChart:true};
+    assert.equal((await call('social/me','PUT',settings)).status,200);
     const first=await (await call('me')).json();
+    assert.deepEqual(first.social,settings);
     assert.equal(first.user.id,users[0].userId);
     assert.equal(first.user.sessionId,users[0].sessionId);
     assert.equal(first.profile.lastName,'One');
     active=users[1];
-    assert.equal((await (await call('me')).json()).profile,null);
+    const second=await (await call('me')).json();
+    assert.equal(second.profile,null);assert.equal(second.social,null);
     assert.equal((await call('profile','PUT',{...profile,lastName:'Two',relationship:'platonic'})).status,200);
     assert.equal((await (await call('me')).json()).profile.lastName,'Two');
     // Reloading/returning to the first account restores that account's persisted profile.

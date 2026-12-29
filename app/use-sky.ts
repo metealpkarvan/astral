@@ -1,9 +1,11 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import type { Period, Sky } from '@/lib/astrology';
-import { isSkyCurrent, startSkyRefresh } from '@/lib/sky-refresh';
+import { isSkyCurrent, startSkyRefresh, skyCacheKey } from '@/lib/sky-refresh';
 
 export function useSky(period: Period, initialSky: Sky) {
+  // At most one public snapshot per period. Never cache profile or session data here.
+  const recent=useRef<Partial<Record<Period,Sky>>>({[initialSky.period]:initialSky});
   const [sky, setSky] = useState(initialSky);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -12,6 +14,9 @@ export function useSky(period: Period, initialSky: Sky) {
   const [attempt, setAttempt] = useState(0);
   useEffect(() => startSkyRefresh<Sky>({
     async load(signal) {
+      const cached=recent.current[period];
+      const now=Date.now();
+      if(cached && isSkyCurrent(cached,period,now) && skyCacheKey(period,cached.generatedAt)===skyCacheKey(period,now))return cached;
       const response = await fetch(`/api/sky?period=${period}`, {
         signal, cache: 'no-store', credentials: 'same-origin',
       });
@@ -21,7 +26,7 @@ export function useSky(period: Period, initialSky: Sky) {
       return value;
     },
     onStart() { setCheckedAt(Date.now()); setBusy(true); },
-    onData(value) { const now=Date.now(); setSky(value); setError(''); setCheckedAt(now); setUpdatedAt(now); },
+    onData(value) { const now=Date.now(); recent.current[period]=value; setSky(value); setError(''); setCheckedAt(now); setUpdatedAt(value.generatedAt??now); },
     onError() { setError('Gökyüzü güncellenemedi. Bağlantını kontrol et; yeniden denenecek.'); },
     onFinish() { setCheckedAt(Date.now()); setBusy(false); },
     visible: () => document.visibilityState === 'visible',

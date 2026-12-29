@@ -8,27 +8,34 @@ import { Toaster } from '@/components/ui/sonner';
 import { toast } from 'sonner';
 import { PeriodMood } from './period-mood';
 import { signs,signReading,calculateChart,degreeLabel,zodiac,type Profile,type Chart,type Sky,type Period } from '@/lib/astrology';
-import { ChartWheel } from './chart-wheel';
-import { NatalDetails } from './natal-details';
-import { AstroMap } from './astro-map';
+
 import { placementReading } from '@/lib/natal-details';
-import { PersonalTransits } from './personal-transits';
+
 import { ProfileForm,api } from './forms';
-import { Producer,Admin,type Application,type Article,type Expert } from './producers';
-import { Tarot,ReadingCards } from './tarot';
+import type {Application,Article,Expert} from './producers';
+
 import {SavedTarotList,type SavedReading} from './saved-tarot-list';
 import dynamic from 'next/dynamic';
 import { Assistant } from './assistant';
 import { openAssistant, signDetailTopic } from '@/lib/assistant-bridge';
 import { Home } from './home';
 import { useSky } from './use-sky';
-import { Friends } from './friends';
-import { Community } from './community';
-import { You } from './you';
+
 import type { SocialSettings } from '@/lib/social';
-import {matchesSession,type AccountUser} from '@/lib/account';
+import {matchesSession,type AccountUser,type AccountData} from '@/lib/account';
 import {useNavigation,navigate} from './use-navigation';
 import type {View} from '@/lib/navigation';
+const AstroMap=dynamic(()=>import('./astro-map').then(m=>m.AstroMap),{loading:()=> <Loading/>});
+const Friends=dynamic(()=>import('./friends').then(m=>m.Friends),{loading:()=> <Loading/>});
+const Community=dynamic(()=>import('./community').then(m=>m.Community),{loading:()=> <Loading/>});
+const You=dynamic(()=>import('./you').then(m=>m.You),{loading:()=> <Loading/>});
+const Producer=dynamic(()=>import('./producers').then(m=>m.Producer),{loading:()=> <Loading/>});
+const Admin=dynamic(()=>import('./producers').then(m=>m.Admin),{loading:()=> <Loading/>});
+const Tarot=dynamic(()=>import('./tarot').then(m=>m.Tarot),{loading:()=> <Loading/>});
+const ReadingCards=dynamic(()=>import('./tarot').then(m=>m.ReadingCards),{loading:()=> <Loading/>});
+const ChartWheel=dynamic(()=>import('./chart-wheel').then(m=>m.ChartWheel),{loading:()=> <Loading/>});
+const NatalDetails=dynamic(()=>import('./natal-details').then(m=>m.NatalDetails),{loading:()=> <Loading/>});
+const PersonalTransits=dynamic(()=>import('./personal-transits').then(m=>m.PersonalTransits),{loading:()=> <Loading/>});
 const Wrapped = dynamic(()=>import('./wrapped'), {loading:()=> <p role="status" className="loading">Yılın hazırlanıyor…</p>});
 const LifeReading = dynamic(()=>import('./life-reading'), {loading:()=> <p role="status" className="loading">Yaşam rehberin hazırlanıyor…</p>});
 type User=AccountUser;
@@ -52,8 +59,8 @@ function SectionNav({view,mobile=false}:{view:View;mobile?:boolean}) {
   }}>{label}</a>)}
  </nav>;
 }
-export default function Astral({user,admin,initialSky}:{user:User|null;admin:boolean;initialSky:Sky}){
-const {view,youTab}=useNavigation();const [social,setSocial]=useState<SocialSettings|null>(null);const [profile,setProfile]=useState<Profile|null>(null);const [birthDraft,setBirthDraft]=useState<Profile|null>(null);const [application,setApplication]=useState<Application|null>(null);const [accountLoading,setAccountLoading]=useState(!!user);const [accountError,setAccountError]=useState('');const [period,setPeriod]=useState<Period>('daily');const {sky,busy:skyBusy,error:skyError,updatedAt:skyUpdatedAt,current:skyCurrent,retry:retrySky}=useSky(period,initialSky);const [auth,setAuth]=useState<null|'login'|'register'|'producer'>(null);const [signModal,setSignModal]=useState<number|null>(null);const [info,setInfo]=useState<null|'privacy'|'method'|'atlas'>(null);const [experts,setExperts]=useState<Expert[]>([]);const [articles,setArticles]=useState<Article[]>([]);const [expertLoading,setExpertLoading]=useState(true);const [expertError,setExpertError]=useState('');
+export default function Astral({user,admin,initialSky,initialAccount}:{user:User|null;admin:boolean;initialSky:Sky;initialAccount?:AccountData}){
+const {view,youTab}=useNavigation();const [social,setSocial]=useState<SocialSettings|null>(initialAccount?.social??null);const [profile,setProfile]=useState<Profile|null>(initialAccount?.profile??null);const [birthDraft,setBirthDraft]=useState<Profile|null>(null);const [application,setApplication]=useState<Application|null>(initialAccount?.application??null);const [accountLoading,setAccountLoading]=useState(false);const [accountError,setAccountError]=useState('');const [period,setPeriod]=useState<Period>('daily');const {sky,busy:skyBusy,error:skyError,updatedAt:skyUpdatedAt,current:skyCurrent,retry:retrySky}=useSky(period,initialSky);const [auth,setAuth]=useState<null|'login'|'register'|'producer'>(null);const [signModal,setSignModal]=useState<number|null>(null);const [info,setInfo]=useState<null|'privacy'|'method'|'atlas'>(null);const [experts,setExperts]=useState<Expert[]>([]);const [articles,setArticles]=useState<Article[]>([]);const [expertLoading,setExpertLoading]=useState(true);const [expertError,setExpertError]=useState('');
 const [readingProfile,setReadingProfile]=useState<Profile|null>(null);
 const go=navigate;
 const mainRef=useRef<HTMLElement>(null);
@@ -65,14 +72,23 @@ useEffect(()=>{
  mainRef.current?.focus({preventScroll:true});
 },[sectionKey]);
 const returnTo=auth==='producer'?'producer':view==='you'&&youTab==='settings'?'profile':view;
-async function refreshAccount(){if(!user)return;setAccountLoading(true);setAccountError('');try{const [d,s]=await Promise.all([api<{user:AccountUser;admin:boolean;profile:Profile|null;application:Application|null}>('me'),api<SocialSettings|null>('social/me')]);if(!matchesSession(d,user.id,user.sessionId))throw new Error('Oturum değişti. Hesabını yeniden doğrula.');setProfile(d.profile);setApplication(d.application);setSocial(s)}catch(e){setAccountError(message(e))}finally{setAccountLoading(false)}}
+async function refreshAccount(){if(!user)return;setAccountLoading(true);setAccountError('');try{const d=await api<AccountData>('me');if(!matchesSession(d,user.id,user.sessionId))throw new Error('Oturum değişti. Hesabını yeniden doğrula.');setProfile(d.profile);setApplication(d.application);setSocial(d.social)}catch(e){setAccountError(message(e))}finally{setAccountLoading(false)}}
 async function refreshExperts(){setExpertLoading(true);setExpertError('');try{const [e,a]=await Promise.all([api<Expert[]>('experts'),api<Article[]>('articles')]);setExperts(e);setArticles(a)}catch(e){setExpertError(message(e))}finally{setExpertLoading(false)}}
 useEffect(()=>{
- let live=true;
- if(user)void Promise.all([api<{user:AccountUser;admin:boolean;profile:Profile|null;application:Application|null}>('me'),api<SocialSettings|null>('social/me')]).then(([data,settings])=>{if(!matchesSession(data,user.id,user.sessionId))throw new Error('Oturum değişti. Hesabını yeniden doğrula.');if(live){setProfile(data.profile);setApplication(data.application);setSocial(settings);}}).catch(e=>{if(live)setAccountError(message(e));}).finally(()=>{if(live)setAccountLoading(false);});
- void Promise.all([api<Expert[]>('experts'),api<Article[]>('articles')]).then(([people,posts])=>{if(live){setExperts(people);setArticles(posts);}}).catch(e=>{if(live)setExpertError(message(e));}).finally(()=>{if(live)setExpertLoading(false);});
- return()=>{live=false;};
-},[user]);
+ if(view!=='community'&&view!=='astrology')return;
+ const controller=new AbortController();
+ const {signal}=controller;
+ if(view==='community'){
+   void api<Expert[]>('experts','GET',undefined,signal).then(people=>{
+     if(!signal.aborted){setExperts(people);setExpertError('');}
+   }).catch(e=>{if(!signal.aborted)setExpertError(message(e))}).finally(()=>{if(!signal.aborted)setExpertLoading(false)});
+ }else{
+   void api<Article[]>('articles','GET',undefined,signal).then(posts=>{
+     if(!signal.aborted)setArticles(posts);
+   }).catch(e=>{if(!signal.aborted)setExpertError(message(e))});
+ }
+ return()=>controller.abort();
+},[view]);
 useEffect(()=>{const context=(document as Document&{modelContext?:{registerTool:(tool:unknown,options:unknown)=>void}}).modelContext;if(!context?.registerTool)return;const controller=new AbortController();try{Promise.resolve(context.registerTool({name:'navigate_astral',title:'Astral bölümünü aç',description:'Ana sayfa, arkadaşlar, topluluk, kişisel harita, astrokartografi, yaşam rehberi veya tarot bölümünü açar. Kayıt veya başvuru oluşturmaz.',inputSchema:{type:'object',properties:{section:{type:'string',enum:['discover','friends','community','you','astrology','chart','world','reading','tarot','experts']}},required:['section'],additionalProperties:false},annotations:{readOnlyHint:false},execute(input:unknown){const v=input as {section:string};if(!v||!['discover','friends','community','you','astrology','chart','world','reading','tarot','experts'].includes(v.section))throw new Error('Geçersiz bölüm');go(v.section as View);return {section:v.section}}},{signal:controller.signal})).catch(()=>{})}catch{}return()=>controller.abort()},[go]);
 async function saveProfile(p:Profile){await api('profile','PUT',p);setProfile(p);setBirthDraft(p);toast.success('Doğum profilin kaydedildi.');}
 function setupSocial(){go('profile')}

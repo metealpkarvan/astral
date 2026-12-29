@@ -76,3 +76,26 @@ test('guest summaries remain general and general scores follow geometry rather t
  assert.deepEqual(generalMood(skies.daily,6),generalMood(sameGeometry,6));
  assert.notDeepEqual(generalMood(skies.daily,6),generalMood(skies.daily,0));
 });
+
+test('weekly and monthly text and actions remain distinct even with the same dominant topic',()=>{
+ for(const when of ['2026-12-29','2028-02-29','2027-02-18']){
+  const day=new Date(when+'T10:00:00Z');
+  const [week,month]=['weekly','monthly'].map(period=>{
+   const sky=skyFor(period,day),guide=dailyGuide(sky,chart);
+   const dates=sky.samples.map(s=>s.date);
+   for(const e of guide.evidence)assert.ok(dates.includes(e.date));
+   const dateLabel=new Date(guide.evidence[0].date).toLocaleDateString('tr-TR',{month:'long',day:'numeric',timeZone:'UTC'});
+   assert.ok(guide.body.includes(dateLabel));
+   assert.doesNotMatch(guide.body,/orb|üçgen açısı|kare açısı/iu);
+   assert.deepEqual(guide,dailyGuide(skyFor(period,new Date(sky.start)),chart));
+   assert.notEqual(guide.body,dailyGuide(sky,calculateChart({...profile,birthDate:'1994-06-08'})).body);
+   return guide;
+  });
+  assert.equal(week.sampleCount,7);
+  assert.equal(month.sampleCount,when==='2026-12-29'?31:when==='2028-02-29'?29:28);
+  assert.notEqual(week.title,month.title);
+  assert.notEqual(week.body.replace('Bu hafta',''),month.body.replace('Bu ay',''));
+  assert.notDeepEqual(week.do,month.do);
+  assert.notDeepEqual(week.dont,month.dont);
+ }
+});

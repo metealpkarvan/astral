@@ -9,10 +9,11 @@ test('shared old identity is blocked; fresh login gets a private persistent brow
   const id=randomUUID(),oldId=`fixture_old_${id}`,ownId=`fixture_own_${id}`;
   let providerSession={userId:oldId,sessionId:`old_${id}`};
   let providerMetadata={id:providerSession.sessionId,userId:oldId,status:'active',createdAt:Date.now()-60000,expireAt:Date.now()+3600000};
+  let verified=true;
   const values=new Map(),tokens=[];
   mock.module('@clerk/nextjs/server',{namedExports:{
     auth:async()=>providerSession,
-    currentUser:async()=>({id:providerSession.userId,primaryEmailAddressId:'email',emailAddresses:[{id:'email',emailAddress:'fixture@example.invalid',verification:{status:'verified'}}],firstName:'Fixture',lastName:'User'}),
+    currentUser:async()=>({id:providerSession.userId,primaryEmailAddressId:'email',emailAddresses:[{id:'email',emailAddress:'fixture@example.invalid',verification:{status:verified?'verified':'unverified'}}],firstName:'Fixture',lastName:'User'}),
     clerkClient:async()=>({sessions:{getSession:async()=>providerMetadata}}),
   }});
   mock.module('next/headers',{namedExports:{cookies:async()=>({get:name=>values.has(name)?{value:values.get(name)}:undefined})}});
@@ -38,6 +39,10 @@ test('shared old identity is blocked; fresh login gets a private persistent brow
     assert.equal((await getAppUser()).userId,ownId);
     assert.equal((await (await route.GET()).json()).ready,true);
     assert.equal((await getAppUser()).userId,ownId);
+    verified=false;
+    assert.equal(await getAppUser(),null);
+    assert.equal((await accountRoute.GET(new Request('https://astral.example/api/me'))).status,401);
+    verified=true;
     // Importing the old identity through a shared provider link cannot replace this account.
     providerSession={userId:oldId,sessionId:`old_${id}`};
     assert.equal(await getAppUser(),null);

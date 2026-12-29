@@ -30,10 +30,10 @@ const chapters = [
   ['months', 'Ay ay 2026'],
   ['memory', 'Hatırlıyor musun?'],
   ['song', 'Yılın şarkısı'],
-  ['outlook', 'Yeni yıl'],
-  ['dates', 'Takvimine not et'],
   ['poster', 'Yılın kartı'],
   ['ranking', 'Enlerin'],
+  ['outlook', 'Yeni yıl'],
+  ['dates', 'Takvimine not et'],
 ] as const;
 export type Chapter = (typeof chapters)[number][0];
 const months = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
@@ -436,12 +436,8 @@ function Story({ profile, chart, onClose }: { profile: Profile; chart: Chart; on
               )}
               {chapter === 'poster' || chapter === 'ranking' ? (
                 <>
-                  <button
-                    aria-label="Paylaş"
-                    className={chapter === 'poster' ? 'aw-circle' : 'aw-action'}
-                    onClick={() => share(false)}
-                  >
-                    <Share2 /> {index === last && 'Paylaş'}
+                  <button aria-label="Paylaş" className="aw-circle" onClick={() => share(false)}>
+                    <Share2 />
                   </button>
                   <button className="aw-circle" aria-label="Kartı indir" onClick={() => share(true)}>
                     <Download />
@@ -451,15 +447,8 @@ function Story({ profile, chart, onClose }: { profile: Profile; chart: Chart; on
                       Enlerin <ArrowRight />
                     </button>
                   ) : (
-                    <button
-                      aria-label="Baştan izle"
-                      className="aw-circle"
-                      onClick={() => {
-                        setPlaying(false);
-                        move(0);
-                      }}
-                    >
-                      <RotateCcw />
+                    <button aria-label="2027’ye geç" className="aw-action" onClick={advance}>
+                      2027 <ArrowRight />
                     </button>
                   )}
                 </>
@@ -496,14 +485,27 @@ function Story({ profile, chart, onClose }: { profile: Profile; chart: Chart; on
                       <CalendarPlus /> Takvime ekle
                     </button>
                   )}
-                  <button
-                    aria-label={index === 0 ? 'Özeti başlat' : 'Sonraki kart'}
-                    className={index === 0 ? 'aw-action' : 'aw-circle'}
-                    onClick={advance}
-                  >
-                    {index === 0 ? 'Özeti başlat' : null}
-                    <ArrowRight />
-                  </button>
+                  {index === last ? (
+                    <button
+                      aria-label="Baştan izle"
+                      className="aw-circle"
+                      onClick={() => {
+                        setPlaying(false);
+                        move(0);
+                      }}
+                    >
+                      <RotateCcw />
+                    </button>
+                  ) : (
+                    <button
+                      aria-label={index === 0 ? 'Özeti başlat' : 'Sonraki kart'}
+                      className={index === 0 ? 'aw-action' : 'aw-circle'}
+                      onClick={advance}
+                    >
+                      {index === 0 ? 'Özeti başlat' : null}
+                      <ArrowRight />
+                    </button>
+                  )}
                 </>
               )}
             </>

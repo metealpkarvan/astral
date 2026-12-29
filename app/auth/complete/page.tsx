@@ -19,11 +19,11 @@ export default function CompleteLogin(){
         if(!isSignedIn)throw new Error('Devam etmek için kendi hesabınla giriş yap.');
         await api('auth/complete','POST',{});
         const next=new URLSearchParams(window.location.search).get('next');
-        window.location.replace(`/#${authDestination(`/#${next ?? ''}`)}`);
+        router.replace(`/#${authDestination(`/#${next ?? ''}`)}`);
       }catch(e){setError(e instanceof Error?e.message:'Giriş doğrulanamadı.');}
     }
     void complete();
-  },[isLoaded,isSignedIn]);
+  },[isLoaded,isSignedIn,router]);
   const retryLogin = () => {
     const next = new URLSearchParams(window.location.search).get('next');
     const destination = authDestination(`/#${next ?? ''}`);
