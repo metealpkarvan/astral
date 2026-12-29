@@ -5,6 +5,7 @@ import {startSkyRefresh} from '@/lib/sky-refresh';
 import type {Member} from '@/lib/social';
 import {FriendCompatibility} from './friend-compatibility';
 import {FriendDailyUpdates} from './friend-updates';
+import {FriendStatus} from './presence';
 import {MemberAvatar,Portrait} from './portrait';
 export type FriendTab='updates'|'compatibility'|'chart';
 export function FriendProfile({member,initialTab='updates',busy,onRemove}:{member:Member;initialTab?:FriendTab;busy:boolean;onRemove:(member:Member)=>void}){
@@ -21,7 +22,7 @@ export function FriendProfileView({member:fresh,initialTab='updates',busy,onRemo
  function showPanel(){const root=tabsRoot.current;if(!root)return;const header=document.querySelector('.site-header')?.getBoundingClientRect().height||0;const top=root.getBoundingClientRect().top;if(top<header)window.scrollTo({top:window.scrollY+top-header,behavior:'instant'});}
 
  if(!fresh.chart||fresh.connection!=='accepted')return <div className="friend-locked"><h2>Bu arkadaşlık artık aktif değil.</h2><p>Ayrıntılı harita ve uyum için karşılıklı kabul edilmiş bir arkadaşlık gerekir.</p></div>;
- return <div className="friend-profile"><header className="member-profile-header"><MemberAvatar name={fresh.displayName}/><h1>{fresh.displayName}</h1><p>@{fresh.handle}</p>{fresh.bigThree&&<div className="member-three"><span>☉ {fresh.bigThree.sun}</span><span>☽ {fresh.bigThree.moon||'Saat gerekli'}</span><span>↑ {fresh.bigThree.ascendant||'Saat gerekli'}</span></div>}{fresh.bio&&<p className="member-bio">{fresh.bio}</p>}</header>
+ return <div className="friend-profile"><header className="member-profile-header"><MemberAvatar name={fresh.displayName}/><h1>{fresh.displayName}</h1><p>@{fresh.handle}</p><FriendStatus member={fresh}/>{fresh.bigThree&&<div className="member-three"><span>☉ {fresh.bigThree.sun}</span><span>☽ {fresh.bigThree.moon||'Saat gerekli'}</span><span>↑ {fresh.bigThree.ascendant||'Saat gerekli'}</span></div>}{fresh.bio&&<p className="member-bio">{fresh.bio}</p>}</header>
   {error&&<p className="notice" role="status">{error}</p>}
   <Tabs ref={tabsRoot} onValueChange={showPanel} defaultValue={initialTab} className="friend-profile-tabs"><TabsList variant="line" className="friend-tab-list" aria-label="Arkadaş profili bölümleri"><TabsTrigger value="updates">Güncel</TabsTrigger><TabsTrigger value="compatibility">Uyum</TabsTrigger><TabsTrigger value="chart">Harita</TabsTrigger></TabsList>
    <TabsContent value="updates">{fresh.updates?<FriendDailyUpdates updates={fresh.updates} name={fresh.displayName}/>:<p className="notice">Günlük karşılaştırma yükleniyor.</p>}</TabsContent>

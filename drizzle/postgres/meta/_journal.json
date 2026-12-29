@@ -50,6 +50,13 @@
       "when": 1798070934549,
       "tag": "0006_assistant_usage",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798504799608,
+      "tag": "0007_friend_presence",
+      "breakpoints": true
     }
   ]
 }

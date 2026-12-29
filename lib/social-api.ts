@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { presencePulse, savePresenceVisibility } from './presence-service';
 import { database } from './db';
 import { calculateChart,signs,zodiac,skyFor,type Profile } from './astrology';
 import type { Member,SharedChart } from './social';
@@ -40,6 +41,19 @@ export async function socialApi({req,path,method,user,isAdmin}:{req:Request;path
   return reply(r.results.map(r=>({id:r.id,body:r.body,createdAt:r.created_at,handle:r.handle,displayName:r.display_name,canDelete:!!user&&(r.user_id===uid||a.user_id===uid||isAdmin)})));
  }
  if(!user)return fail('Bu işlem için hesabına giriş yap.',401);
+ if(path==='social/presence' && (method==='POST'||method==='PUT')){
+  const input=await read(req);
+  if(method==='PUT'){
+   const choice=z.object({visible:z.boolean()}).strict().safeParse(input);
+   if(!choice.success)return fail('Geçersiz görünürlük ayarı.');
+   const saved=await savePresenceVisibility(uid,choice.data.visible);
+   return saved?reply(saved):fail('Önce sosyal profilini oluştur.',404);
+  }
+  const pulse=z.object({watch:z.boolean()}).strict().safeParse(input);
+  if(!pulse.success)return fail('Geçersiz durum isteği.');
+  const snapshot=await presencePulse(uid,pulse.data.watch);
+  return snapshot?reply(snapshot):fail('Önce sosyal profilini oluştur.',404);
+ }
  if(path==='social/me'&&method==='GET'){const s=await db.prepare('SELECT handle,display_name,bio,discoverable,share_chart FROM social_profiles WHERE user_id=?').bind(uid).first();return reply(s?{handle:s.handle,displayName:s.display_name,bio:s.bio,discoverable:!!s.discoverable,shareChart:!!s.share_chart}:null);}
  if(path==='social/me'&&method==='PUT'){
   const s=settingsSchema.parse(await read(req));if(['admin','astral','support','destek','system'].includes(s.handle)||(s.handle==='metealp'&&!isAdmin))return fail('Bu kullanıcı adı yönetim için ayrılmış.');

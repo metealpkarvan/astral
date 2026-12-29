@@ -159,10 +159,10 @@ export function LifeChart({ r }: { r: Reading }) {
       <details>
         <summary>Batı haritandaki tüm yerleşimler</summary>
         {portraitReadings(chart).map((x) => (
-          <div key={x.id}>
-            <h4>{x.title}</h4>
+          <details key={x.id}>
+            <summary>{x.glyph} {x.title}</summary>
             <p>{x.text}</p>
-          </div>
+          </details>
         ))}
       </details>
     </>

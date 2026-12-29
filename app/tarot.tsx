@@ -2,7 +2,8 @@
 import {useEffect,useRef,useState} from 'react';
 import {Sparkles,ArrowUpRight,Check,Loader2,LockKeyhole} from 'lucide-react';
 import {api,Pick} from './forms';
-import {tarotDeck,type Draw} from '@/lib/tarot';
+import { TarotSpread } from './tarot-spread';
+import {type Draw} from '@/lib/tarot';
 import {startSkyRefresh} from '@/lib/sky-refresh';
 import {readableTarot,type TarotInterpretation,type TarotState,type TarotTopic,type TarotCount} from '@/lib/tarot-reading';
 import { openAssistant, tarotTopic } from '@/lib/assistant-bridge';
@@ -63,8 +64,8 @@ export function Tarot({signedIn,onAuth}:{signedIn:boolean;onAuth:()=>void}){
 export function ReadingCards({draws,topic,interpretation,intention,onBeforeAsk}:{draws:Draw[];topic:string;interpretation?:TarotInterpretation;intention?:string;onBeforeAsk?:()=>void}){
  const reading=readableTarot(draws,(topic==='love'||topic==='career'?topic:'general'),interpretation);
  return <div className="tarot-interpretation"><div className="editorial-title"><span className="mono-label">AÇILIMININ HİKÂYESİ</span><h2>{reading.title}</h2><p>{reading.summary}</p></div>
-  <div className={`reading-grid ${draws.length===1?'single-reading':''}`}>{reading.cards.map((card,i)=><section className="panel reading-card" key={card.position}><div className="eyebrow">{card.position.toLocaleUpperCase('tr')} · {card.reversed?'TERS':'DÜZ'}</div><span className="card-symbol" aria-hidden="true" style={{transform:card.reversed?'rotate(180deg)':undefined}}>{tarotDeck[draws[i].id].symbol}</span><h3>{card.name}</h3><span className="tag">{tarotDeck[draws[i].id].keyword}</span><p className="space-top">{card.meaning}</p>{card.context&&<p>{card.context}</p>}</section>)}</div>
-  {reading.connections.length>0&&<section className="tarot-connections"><h3>Kartların birlikte yorumu</h3>{reading.connections.map(text=><p key={text}>{text}</p>)}</section>}<p className="tarot-action">{reading.action}</p>
+  <TarotSpread key={draws.map(d=>d.id).join('-')} draws={draws} reading={reading}/>
+  {reading.connections.length>0&&<details className="av-row"><summary>Kartların birlikte yorumu</summary>{reading.connections.map(text=><p key={text}>{text}</p>)}</details>}<p className="tarot-action">{reading.action}</p>
   <button type="button" className="orbit-discuss" onClick={()=>{const built=tarotTopic(draws,topic,reading,intention);const question=intention?.trim()?intention.trim():'Bu tarot açılımını benimle birlikte yorumlar mısın?';if(onBeforeAsk){onBeforeAsk();requestAnimationFrame(()=>openAssistant({question,topic:built}));}else openAssistant({question,topic:built});}}>Bu açılımı asistanla tartış ↗</button>
  </div>;
 }

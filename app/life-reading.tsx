@@ -31,7 +31,13 @@ import {
 } from '@/lib/assistant-bridge';
 import { toast } from 'sonner';
 
-type Props = { onActiveProfile:(profile:Profile|null)=>void; profile: Profile | null; userId?: string; saved: boolean; onAuth: () => void };
+type Props = {
+  onActiveProfile: (profile: Profile | null) => void;
+  profile: Profile | null;
+  userId?: string;
+  saved: boolean;
+  onAuth: () => void;
+};
 const sections = [
   'Özet',
   'Geçmiş',
@@ -115,8 +121,11 @@ export default function LifeReading(props: Props) {
         : null,
     [person, day],
   );
-  const {onActiveProfile}=props;
-  useEffect(()=>{onActiveProfile(editing?null:person);return()=>onActiveProfile(null)},[editing,onActiveProfile,person]);
+  const { onActiveProfile } = props;
+  useEffect(() => {
+    onActiveProfile(editing ? null : person);
+    return () => onActiveProfile(null);
+  }, [editing, onActiveProfile, person]);
   function forget() {
     try {
       if (person && reading) localStorage.removeItem(tickKey(person, reading.birth));
@@ -246,16 +255,23 @@ function Report({
     future.find((w) => w.start > r.now && w.source.startsWith('Jüpiter ve Satürn')) ??
     future.find((w) => w.start > r.now && w.kind === 'açılım');
   const last = r.periods.filter((x) => x.end <= r.now).at(-1);
-  const best = data.years
-    .map((y) => ({
-      ...y,
-      count: new Set(
-        future
-          .filter((w) => w.kind === 'açılım' && DateTime.fromMillis(w.start, { zone }).year === y.year)
-          .map((w) => w.topic),
-      ).size,
-    }))
-    .sort((a, b) => b.count - a.count)[0];
+  const openings = new Map<number, Set<string>>();
+  for (const w of future) {
+    if (w.kind !== 'açılım') continue;
+    const year = DateTime.fromMillis(w.start, { zone }).year;
+    if (!openings.has(year)) openings.set(year, new Set());
+    openings.get(year)!.add(topics[w.topic][0]);
+  }
+  const years = data.years.map((y) => ({ ...y, areas: [...(openings.get(y.year) ?? [])] }));
+  const [chosen, setChosen] = useState<number | null>(null);
+  const peak = years.reduce((best, y) => (y.areas.length > best.areas.length ? y : best));
+  const selected = years.find((y) => y.year === chosen) ?? peak;
+  const forecastGroups = new Map<number, Window[]>();
+  for (const w of matches) {
+    const year = w.start <= r.now ? 0 : DateTime.fromMillis(w.start, { zone }).year;
+    if (!forecastGroups.has(year)) forecastGroups.set(year, []);
+    forecastGroups.get(year)!.push(w);
+  }
   function go(i: number) {
     setTab(i);
     document
@@ -324,9 +340,45 @@ function Report({
                 <Share2 size={16} /> Kart paylaş
               </button>
             </div>
+            <figure className="av-years">
+              <figcaption>
+                <span className="mono-label">Önündeki altı yıl</span>
+                <h3>Yeni dönemler</h3>
+                <small>Sütunlar, her yıl kaç yaşam alanında yeni bir açılım olduğunu gösteriyor.</small>
+              </figcaption>
+              <div className="av-bars" role="group" aria-label="İncelemek istediğin yılı seç">
+                {years.map((y) => (
+                  <button
+                    key={y.year}
+                    aria-label={y.year + ' · ' + y.areas.length + ' yaşam alanı'}
+                    aria-pressed={y === selected}
+                    onClick={() => setChosen(y.year)}
+                  >
+                    <strong>{y.areas.length}</strong>
+                    <i
+                      style={{
+                        height: Math.round((96 * y.areas.length) / Math.max(1, peak.areas.length)) + 'px',
+                      }}
+                    />
+                    <span>{y.year}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="av-year-copy" aria-live="polite">
+                <strong>
+                  {selected.year} · {selected.title}
+                </strong>
+                <small>{selected.areas.join(' · ') || 'Yeni bir başlangıç görünmüyor.'}</small>
+              </div>
+              <button className="life-link" onClick={() => go(7)}>
+                Yılın göstergelerini karşılaştır ↗
+              </button>
+            </figure>
             {r.boundaries.map((boundary) => (
-              <div className="life-highlight" key={boundary.system}>
-                <h3>{boundary.system} haritasında yükselen sınırı</h3>
+              <details key={boundary.system}>
+                <summary>
+                  {boundary.system} yükseleni · {boundary.minute} dakika farkla
+                </summary>
                 <p>
                   {boundary.minute} dakika {boundary.direction < 0 ? 'önce' : 'sonra'} doğmuş olsaydın
                   yükselenin {signs[zodiac(boundary.alternate).sign].name} olurdu.
@@ -339,7 +391,7 @@ function Report({
                 <button className="life-link" onClick={edit}>
                   Saati kontrol et ↗
                 </button>
-              </div>
+              </details>
             ))}
             <div className="life-overview">
               {last && (
@@ -362,7 +414,7 @@ function Report({
                 <Jump
                   title="Sırada"
                   subtitle={topics[next.topic][0] + ' · ' + range(next)}
-                  body={next.text}
+                  body={next.kind}
                   onClick={() => {
                     setFilter(next.topic);
                     go(2);
@@ -374,19 +426,13 @@ function Report({
                   key={i}
                   title={topics[i][0]}
                   subtitle={areaGuide(r, i).planet}
-                  body={areaGuide(r, i).intro}
+                  body={topics[i][2]}
                   onClick={() => {
                     setFilter(i);
                     go(4);
                   }}
                 />
               ))}
-              <Jump
-                title="Dikkat çeken yıl"
-                subtitle={String(best.year)}
-                body={best.title + ' · ' + best.count + ' farklı alanda yeni bir dönem başlıyor.'}
-                onClick={() => go(7)}
-              />
             </div>
             <div className="orbit-discuss-row">
               <button className="life-link" onClick={() => ask('')}>
@@ -446,8 +492,26 @@ function Report({
             {matches.length === 0 && (
               <p>Bu başlık için çizelgenin kapsadığı yıllarda yeni bir dönem bulunmuyor.</p>
             )}
-            {matches.map((w) => (
-              <Forecast key={w.source + w.start + w.topic + w.text} w={w} p={p} r={r} visible={visible} ask={ask} />
+            {[...forecastGroups].map(([year, windows]) => (
+              <details
+                key={filter + '-' + year}
+                className="av-forecast"
+                open={year === 0 || windows.length === matches.length}
+              >
+                <summary>
+                  {year || 'Devam edenler'} <span>· {windows.length} dönem</span>
+                </summary>
+                {windows.map((w) => (
+                  <Forecast
+                    key={w.source + w.start + w.topic + w.text}
+                    w={w}
+                    p={p}
+                    r={r}
+                    visible={visible}
+                    ask={ask}
+                  />
+                ))}
+              </details>
             ))}
           </div>
         )}
@@ -457,11 +521,25 @@ function Report({
             {r.periods.length > 0 && (
               <details>
                 <summary>Tüm ana ve alt dönemler</summary>
-                {r.periods.map((s) => (
-                  <p key={s.start}>
-                    {range(s)} · {lords[s.major]} / {lords[s.minor]} — {themes[s.minor][0]}
-                  </p>
-                ))}
+                <table className="av-system-table">
+                  <thead>
+                    <tr>
+                      <th>Dönem</th>
+                      <th>Ana ve alt dönem</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {r.periods.map((s) => (
+                      <tr key={s.start}>
+                        <th scope="row">{range(s)}</th>
+                        <td>
+                          {lords[s.major]} / {lords[s.minor]}
+                          <small>{themes[s.minor][0]}</small>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </details>
             )}
           </>
@@ -527,46 +605,64 @@ function Report({
           ))}
         {tab === 7 && (
           <>
+            <div className="av-system-years">
+              <label>
+                Yıl seç
+                <select value={selected.year} onChange={(e) => setChosen(Number(e.target.value))}>
+                  {years.map((y) => (
+                    <option key={y.year} value={y.year}>
+                      {y.year}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <h3>{selected.title}</h3>
+              <small>
+                {selected.age} yaşına giriyorsun. Yıl ortasında eşit ağırlık kazanan temalar birlikte
+                gösterilir.
+              </small>
+              <table className="av-system-table">
+                <thead>
+                  <tr>
+                    <th>Gösterge</th>
+                    <th>Tema</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {selected.votes.map((v) => (
+                    <tr key={v.name}>
+                      <th scope="row">
+                        {v.name}
+                        <small>{v.reason}</small>
+                      </th>
+                      <td>
+                        <i style={{ background: ['#a4c9a4', '#d9c199', '#b7b5e5', '#80b6c2'][v.phase] }} />
+                        {v.label}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <h3>Doğum haritanın yedi yorumu</h3>
             {data.list.map((x) => (
-              <div className="life-row" key={x.name}>
-                <span className="mono-label">{x.name}</span>
-                <h3>{x.title}</h3>
+              <details key={x.name}>
+                <summary>
+                  <small>{x.name}</small>
+                  {x.title}
+                </summary>
                 <p>{x.copy}</p>
                 <small>{x.detail}</small>
-              </div>
-            ))}
-            <h3>Ortak temalar</h3>
-            {data.groups
-              .filter((g) => g.members.length > 1)
-              .map((g) => (
-                <p key={g.name}>
-                  {g.name} · {g.members.join(', ')}
-                </p>
-              ))}
-            {data.groups.every((g) => g.members.length === 1) && (
-              <p>Bu doğum tarihinde her sistem farklı bir eğilimi öne çıkarıyor.</p>
-            )}
-            <h3>Farklı yönlerin</h3>
-            <p>
-              {data.groups[0].members.join(', ')} için “{data.groups[0].name}” öne çıkıyor.{' '}
-              {data.groups.at(-1)?.members.join(', ')} ise “{data.groups.at(-1)?.name}” temasını vurguluyor.
-              Bu yönlerin farklı ortamlarda belirginleşebilir.
-            </p>
-            <h3>Önündeki altı yıl</h3>
-            <p>Yılın ortasındaki göstergeleri karşılaştır. Birden çok başlık varsa oylar eşit.</p>
-            {data.years.map((y) => (
-              <details key={y.year}>
-                <summary>
-                  {y.year} · {y.title}
-                </summary>
-                <p>Bu yıl {y.age} yaşına giriyorsun.</p>
-                {y.votes.map((v) => (
-                  <p key={v.name}>
-                    {v.name} · {v.reason} → <b>{v.label}</b>
-                  </p>
-                ))}
               </details>
             ))}
+            <details>
+              <summary>Ortak ve farklı yönlerin</summary>
+              {data.groups.map((g) => (
+                <p key={g.name}>
+                  <b>{g.name}</b> · {g.members.join(', ')}
+                </p>
+              ))}
+            </details>
             <button
               type="button"
               className="orbit-discuss"
@@ -699,7 +795,8 @@ function Forecast({
           className="orbit-discuss"
           onClick={() =>
             openAssistant({
-              question: DateTime.fromMillis(start, { zone }).year + ' ' + label + ' dönemimi değerlendirir misin?',
+              question:
+                DateTime.fromMillis(start, { zone }).year + ' ' + label + ' dönemimi değerlendirir misin?',
               topic: lifePeriodTopic(label, range(w), w.source, w.text, r, visible),
             })
           }
@@ -807,7 +904,8 @@ function Past({
                       className="orbit-discuss"
                       onClick={() =>
                         openAssistant({
-                          question: DateTime.fromMillis(e.start, { zone }).year + ' dönemimi benimle yorumlar mısın?',
+                          question:
+                            DateTime.fromMillis(e.start, { zone }).year + ' dönemimi benimle yorumlar mısın?',
                           topic: lifePeriodTopic(e.title, range(e), e.source, e.text, r, visible),
                         })
                       }

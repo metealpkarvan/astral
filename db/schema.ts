@@ -1,4 +1,4 @@
-import { pgTable,text,index,integer,uniqueIndex } from 'drizzle-orm/pg-core';
+import { boolean,timestamp,pgTable,text,index,integer,uniqueIndex } from 'drizzle-orm/pg-core';
 export const manualPeople=pgTable('manual_people',{id:text('id').primaryKey(),userId:text('user_id').notNull(),data:text('data').notNull(),createdAt:text('created_at').notNull(),updatedAt:text('updated_at').notNull()},t=>[index('idx_manual_people_user').on(t.userId)]);
 export const profiles=pgTable('profiles',{userId:text('user_id').primaryKey(),email:text('email').notNull(),name:text('name').notNull(),data:text('data').notNull(),updatedAt:text('updated_at').notNull()});
 export const applications=pgTable('applications',{id:text('id').primaryKey(),userId:text('user_id').notNull().unique(),displayName:text('display_name').notNull(),specialty:text('specialty').notNull(),bio:text('bio').notNull(),experience:text('experience').notNull(),status:text('status').notNull().default('pending'),reason:text('reason'),createdAt:text('created_at').notNull(),reviewedAt:text('reviewed_at')},t=>[index('idx_applications_status').on(t.status)]);
@@ -27,3 +27,10 @@ export const assistantUsage = pgTable('assistant_usage', {
   day: text('day').notNull(),
   count: integer('count').notNull(),
 }, t => [index('assistant_usage_day').on(t.day)]);
+
+// A single replaceable timestamp per social profile, never a history of visits.
+export const friendPresence=pgTable('friend_presence',{
+ userId:text('user_id').primaryKey().references(()=>socialProfiles.userId,{onDelete:'cascade'}),
+ visible:boolean('visible').notNull().default(true),
+ lastSeenAt:timestamp('last_seen_at',{withTimezone:true}),
+});

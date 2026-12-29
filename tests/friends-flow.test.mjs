@@ -92,3 +92,41 @@ test('already accepted hidden friends need no migration; public summary setting 
  await call(a,'friends/members/legacy_b','GET',undefined,404);
  assert.ok((await call(b,'friends/members/legacy_b')).chart); // Own chart is always available.
 });
+
+test('presence is private, opt-out persists, and a removed friend loses access',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const sql=await readFile(new URL('../drizzle/postgres/0007_friend_presence.sql',import.meta.url),'utf8');
+ await getPool().query(sql.replace('"public"."social_profiles"', '"social_profiles"'));
+ const a=await seed('pulse_a'), b=await seed('pulse_b'), c=await seed('pulse_c');
+ const path='social/presence';
+ const pulse=uid=>call(uid,path,'POST',{watch:true});
+ await call(null,path,'POST',{watch:true},401);
+ await call(a,path,'POST',{watch:true,userId:b},400);
+ await call(a,path,'PUT',{visible:false,userId:b},400);
+ await call(a,'friends/requests','POST',{handle:'pulse_b'});
+ const [{id}]=(await call(b,'friends')).incoming;
+ assert.deepEqual((await pulse(a)).friends,[]);
+ assert.deepEqual((await pulse(b)).friends,[]);
+ await call(b,'friends/requests/'+id,'PATCH',{action:'accept'});
+ assert.deepEqual((await pulse(a)).friends.map(f=>[f.id,f.online]),[[id,true]]);
+ assert.equal((await pulse(b)).friends[0].online,true);
+ assert.deepEqual((await pulse(c)).friends,[]);
+ assert.deepEqual((await call(a,path,'POST',{watch:false})).friends,[]);
+ await getPool().query("UPDATE friend_presence SET last_seen_at=now()-interval '2 minutes' WHERE user_id=$1",[b]);
+ const stale=await pulse(a);
+ assert.equal(stale.friends[0].online,false);
+ assert.ok(stale.friends[0].lastSeen<stale.now-100000);
+ assert.equal(stale.friends[0].lastSeen%60000,0);
+ assert.deepEqual(Object.keys(stale.friends[0]).sort(),['id','lastSeen','online']);
+ await call(b,path,'PUT',{visible:false});
+ assert.equal((await pulse(b)).visible,false);
+ assert.deepEqual((await pulse(a)).friends,[]);
+ assert.equal((await getPool().query('SELECT last_seen_at FROM friend_presence WHERE user_id=$1',[b])).rows[0].last_seen_at,null);
+ await call(b,path,'PUT',{visible:true});
+ assert.equal((await pulse(a)).friends[0].online,true);
+ await call(a,'friends/requests/'+id,'PATCH',{action:'remove'});
+ assert.deepEqual((await pulse(a)).friends,[]);
+ assert.deepEqual((await pulse(b)).friends,[]);
+ await getPool().query('DELETE FROM social_profiles WHERE user_id=$1',[b]);
+ assert.equal((await getPool().query('SELECT * FROM friend_presence WHERE user_id=$1',[b])).rowCount,0);
+});
