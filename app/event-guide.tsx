@@ -48,9 +48,9 @@ function fromLink() {
   return eventsInMonth(match[1] + '-' + match[2]).find((e) => e.id === value) ?? null;
 }
 const feed = 'astral-inky.vercel.app/api/gokyuzu.ics';
-export function EventGuide({ chart }: { chart: Chart | null }) {
-  const [now, setNow] = useState(() => Date.now());
-  const [picked, pick] = useState<SkyEvent | null>(fromLink);
+export function EventGuide({ chart, initialTime }: { chart: Chart | null; initialTime: number }) {
+  const [now, setNow] = useState(initialTime);
+  const [picked, pick] = useState<SkyEvent | null>(null);
   const [expanded, expand] = useState(!!picked);
   const [copy, setCopy] = useState('');
   const today = eventTime(now);
@@ -80,10 +80,20 @@ export function EventGuide({ chart }: { chart: Chart | null }) {
       }
       setNow(time);
     };
+    // URL-only state is unavailable to the server. Read it after hydration.
+    const frame = requestAnimationFrame(() => {
+      const linked = fromLink();
+      if (linked) {
+        pick(linked);
+        expand(true);
+      }
+      refresh();
+    });
     const timer = setInterval(refresh, 60000);
     window.addEventListener('pageshow', refresh);
     document.addEventListener('visibilitychange', refresh);
     return () => {
+      cancelAnimationFrame(frame);
       clearInterval(timer);
       window.removeEventListener('pageshow', refresh);
       document.removeEventListener('visibilitychange', refresh);

@@ -1,8 +1,9 @@
-import { skyCacheKey } from '@/lib/sky-refresh';
+import { publicSky } from '@/lib/public-sky';
+import { accountSnapshot } from '@/lib/account-snapshot';
 import { NextResponse } from 'next/server';
 import { getAppUser,isAdministrator } from '@/app/auth';
 import { database } from '@/lib/db';
-import { profileSchema,localBirthDate,skyFor } from '@/lib/astrology';
+import { profileSchema,localBirthDate } from '@/lib/astrology';
 import { z } from 'zod';
 import { tarotStatus,startTarot,revealTarot,TarotError,tarotDay } from '@/lib/tarot-service';
 import { socialApi } from '@/lib/social-api';
@@ -10,12 +11,11 @@ import { manualPeopleApi } from '@/lib/manual-people-api';
 export const dynamic='force-dynamic';
 const appSchema=z.object({displayName:z.string().trim().min(2).max(100),specialty:z.enum(['Astroloji','Tarot','Kahve falı']),bio:z.string().trim().min(50,'Tanıtım en az 50 karakter olmalıdır.').max(2000),experience:z.string().trim().min(10).max(2000)}).strict();
 const articleSchema=z.object({title:z.string().trim().min(5).max(150),body:z.string().trim().min(80).max(12000),category:z.enum(['Astroloji','Tarot','Kahve falı']),sign:z.number().int().min(0).max(11).nullable(),period:z.enum(['daily','weekly','monthly','guide'])}).strict();
-const cachedSky=new Map<string,ReturnType<typeof skyFor>>();
 function json(data:unknown,status=200){return NextResponse.json(data,{status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}})}
 function fail(message:string,status=400){return json({error:message},status)}
 async function body(req:Request){if(Number(req.headers.get('content-length')||0)>30000)throw new Error('Gönderilen içerik çok büyük.');const value=await req.text();if(value.length>30000)throw new Error('Gönderilen içerik çok büyük.');try{return JSON.parse(value)}catch{throw new Error('Geçersiz istek.')}}
 async function handle(req:Request){try{const url=new URL(req.url),path=url.pathname.replace(/^\/api\//,'');const method=req.method;if(method!=='GET'){const origin=req.headers.get('origin');if(!origin||origin!==url.origin)return fail('İstek kaynağı doğrulanamadı.',403);if(!req.headers.get('content-type')?.includes('application/json'))return fail('JSON içeriği gereklidir.',415);}
-if(path==='sky'&&method==='GET'){const period=url.searchParams.get('period')||'daily';if(!['daily','weekly','monthly'].includes(period))return fail('Geçersiz dönem.');const now=new Date();const key=skyCacheKey(period,now.getTime());let sky=cachedSky.get(key);if(!sky){sky=skyFor(period as 'daily'|'weekly'|'monthly',now);for(const previous of cachedSky.keys()){if(previous.split(':')[0]!==key.split(':')[0])cachedSky.delete(previous);}cachedSky.set(key,sky);}return json(sky);}
+if(path==='sky'&&method==='GET'){const period=url.searchParams.get('period')||'daily';if(!['daily','weekly','monthly'].includes(period))return fail('Geçersiz dönem.');return json(publicSky(period as 'daily'|'weekly'|'monthly'));}
 if(path==='places'&&method==='GET'){const q=url.searchParams.get('q')?.trim()||'';if(q.length<2||q.length>80)return json([]);try{const params=new URLSearchParams({name:q,count:'7',language:'tr',format:'json'});const r=await fetch(`https://geocoding-api.open-meteo.com/v1/search?${params}`,{signal:AbortSignal.timeout(7000)});if(!r.ok)return fail('Şehir araması şu anda kullanılamıyor. Listeden şehir seçebilir veya koordinatları girebilirsiniz.',503);const d=await r.json() as {results?:{name:string;latitude:number;longitude:number;timezone:string;country:string;admin1:string}[]};return json((d.results||[]).filter(x=>x.timezone).map(x=>({name:x.name,latitude:x.latitude,longitude:x.longitude,timezone:x.timezone,country:x.country,region:x.admin1})));}catch{return fail('Şehir araması şu anda kullanılamıyor. Koordinatları elle girebilirsiniz.',503);}}
 if(path==='experts'&&method==='GET'){const db=database();const r=await db.prepare("SELECT id,display_name,specialty,bio,experience FROM applications WHERE status='approved' ORDER BY reviewed_at DESC").all();return json(r.results);}
 if(path==='articles'&&method==='GET'){const db=database();const r=await db.prepare("SELECT a.id,a.title,a.body,a.category,a.sign,a.period,a.created_at,p.display_name,p.id AS expert_id FROM articles a JOIN applications p ON a.user_id=p.user_id WHERE p.status='approved' ORDER BY a.created_at DESC LIMIT 50").all();return json(r.results);}
@@ -23,19 +23,7 @@ const user=await getAppUser();const isAdmin=isAdministrator(user);
 const manualResult=await manualPeopleApi({req,path,method,userId:user?.userId||null});if(manualResult)return manualResult;
 const socialResult=await socialApi({req,path,method,user,isAdmin});if(socialResult)return socialResult;
 if(!user)return fail('Bu işlem için hesabınıza giriş yapın.',401);const db=database();
-if(path==='me'&&method==='GET'){
- // One private snapshot, scoped to the authenticated user, including accounts without a profile.
- const row=await db.prepare(`
-   SELECT (SELECT data FROM profiles WHERE user_id=?) AS data,
-          (SELECT row_to_json(a) FROM applications a WHERE user_id=? LIMIT 1) AS application,
-          (SELECT json_build_object('handle', handle, 'displayName', display_name,
-             'bio', bio, 'discoverable', discoverable::boolean, 'shareChart', share_chart::boolean)
-           FROM social_profiles WHERE user_id=?) AS social
- `).bind(user.userId,user.userId,user.userId).first<{data:string|null;application:unknown;social:unknown}>();
- if(!row)throw new Error('Hesap yüklenemedi.');
- return json({user:{id:user.userId,sessionId:user.sessionId,name:user.fullName||user.displayName,email:user.email},
-    profile:row.data?JSON.parse(row.data):null,application:row.application,social:row.social,admin:isAdmin});
-}
+if(path==='me'&&method==='GET')return json(await accountSnapshot(user,isAdmin));
 if(path==='profile'&&method==='PUT'){const p=profileSchema.parse(await body(req));localBirthDate(p);await db.prepare('INSERT INTO profiles(user_id,email,name,data,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET email=excluded.email,name=excluded.name,data=excluded.data,updated_at=excluded.updated_at').bind(user.userId,user.email,`${p.firstName} ${p.lastName}`,JSON.stringify(p),new Date().toISOString()).run();return json({saved:true,profile:p});}
 if(path==='profile'&&method==='DELETE'){const clock=new Date(),day=tarotDay(clock);await db.batch([...[1,3].map(count=>db.prepare("INSERT INTO tarot_sessions(id,user_id,day_key,deck,count,topic,intention,reading_id,created_at) SELECT ?,user_id,?,'[]',?,'general','','deleted',? FROM readings WHERE user_id=? AND created_at>=? AND created_at<? AND jsonb_array_length(data::jsonb->'draws')=? LIMIT 1 ON CONFLICT(user_id,day_key,count) DO UPDATE SET reading_id='deleted'").bind(crypto.randomUUID(),day.day,count,clock.toISOString(),user.userId,day.start,day.end,count)),db.prepare('DELETE FROM friendships WHERE requester_id=? OR addressee_id=?').bind(user.userId,user.userId),db.prepare('DELETE FROM article_likes WHERE user_id=? OR article_id IN(SELECT id FROM articles WHERE user_id=?)').bind(user.userId,user.userId),db.prepare('DELETE FROM article_bookmarks WHERE user_id=? OR article_id IN(SELECT id FROM articles WHERE user_id=?)').bind(user.userId,user.userId),db.prepare('DELETE FROM article_comments WHERE user_id=? OR article_id IN(SELECT id FROM articles WHERE user_id=?)').bind(user.userId,user.userId),db.prepare('DELETE FROM creator_follows WHERE user_id=? OR expert_id IN(SELECT id FROM applications WHERE user_id=?)').bind(user.userId,user.userId),db.prepare('DELETE FROM social_profiles WHERE user_id=?').bind(user.userId),db.prepare('DELETE FROM tarot_sessions WHERE user_id=? AND (day_key<>? OR reading_id IS NULL)').bind(user.userId,day.day),db.prepare("UPDATE tarot_sessions SET deck='[]',intention='',topic='general',reading_id='deleted' WHERE user_id=?").bind(user.userId),db.prepare('DELETE FROM readings WHERE user_id=?').bind(user.userId),db.prepare('DELETE FROM articles WHERE user_id=?').bind(user.userId),db.prepare('DELETE FROM applications WHERE user_id=?').bind(user.userId),db.prepare('DELETE FROM manual_people WHERE user_id=?').bind(user.userId),db.prepare('DELETE FROM profiles WHERE user_id=?').bind(user.userId)]);return json({deleted:true});}
 if(path==='applications'&&method==='POST'){const p=appSchema.parse(await body(req));const profile=await db.prepare('SELECT user_id FROM profiles WHERE user_id=?').bind(user.userId).first();if(!profile)return fail('Önce doğum profilinizi kaydedin.');const existing=await db.prepare('SELECT status FROM applications WHERE user_id=?').bind(user.userId).first<{status:string}>();if(existing&&existing.status!=='rejected')return fail('Zaten bir başvurunuz var. Durumunu üretici panelinden takip edebilirsiniz.',409);const id=crypto.randomUUID(),now=new Date().toISOString();await db.prepare("INSERT INTO applications(id,user_id,display_name,specialty,bio,experience,status,created_at) VALUES(?,?,?,?,?,?,'pending',?) ON CONFLICT(user_id) DO UPDATE SET display_name=excluded.display_name,specialty=excluded.specialty,bio=excluded.bio,experience=excluded.experience,status='pending',reason=NULL,created_at=excluded.created_at,reviewed_at=NULL").bind(id,user.userId,p.displayName,p.specialty,p.bio,p.experience,now).run();return json({saved:true},201);}

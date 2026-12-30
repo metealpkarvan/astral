@@ -3,6 +3,16 @@ import assert from 'node:assert/strict';
 import { skyRefreshDelay, skyCacheKey, startSkyRefresh, isSkyCurrent } from '../lib/sky-refresh.ts';
 import { skyFor } from '../lib/astrology.ts';
 
+import { publicSky } from '../lib/public-sky.ts';
+
+test('public sky reuse stops at the bucket boundary and Istanbul midnight', () => {
+  const before = publicSky('daily', new Date('2026-10-10T20:56:30Z'));
+  assert.equal(publicSky('daily', new Date('2026-10-10T20:59:59Z')), before);
+  const next = publicSky('daily', new Date('2026-10-10T21:00:00Z'));
+  assert.equal(next.samples[0].date, '2026-10-11');
+  assert.notEqual(publicSky('daily', new Date('2026-10-10T21:05:00Z')), next);
+});
+
 const settle = () => new Promise(resolve => setImmediate(resolve));
 function fixture(iso, load) {
   let now = Date.parse(iso), visible = true, id = 0, wake, unsubscribed = false;

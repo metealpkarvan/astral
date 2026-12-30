@@ -18,11 +18,14 @@ test('shared old identity is blocked; fresh login gets a private persistent brow
   }});
   mock.module('next/headers',{namedExports:{cookies:async()=>({get:name=>values.has(name)?{value:values.get(name)}:undefined})}});
   const {getAppUser}=await import('../app/auth.ts');
+  const {loadAccount}=await import('../lib/account-snapshot.ts');
+  const {matchesSession}=await import('../lib/account.ts');
   const route=await import('../app/api/auth/[action]/route.ts');
   const accountRoute=await import('../app/api/[...path]/route.ts');
   const call=action=>route.POST(new Request(`https://astral.example/api/auth/${action}`,{method:'POST',headers:{origin:'https://astral.example','content-type':'application/json'},body:'{}'}),{params:Promise.resolve({action})});
   try{
     assert.equal(await getAppUser(),null);
+    assert.equal(await loadAccount(),null);
     assert.equal((await accountRoute.GET(new Request('https://astral.example/api/me'))).status,401);
     assert.equal((await (await route.GET()).json()).ready,false);
     const start=await call('start');
@@ -39,13 +42,20 @@ test('shared old identity is blocked; fresh login gets a private persistent brow
     assert.equal((await getAppUser()).userId,ownId);
     assert.equal((await (await route.GET()).json()).ready,true);
     assert.equal((await getAppUser()).userId,ownId);
+    const snapshot=await loadAccount();
+    assert.ok(matchesSession(snapshot,ownId,providerSession.sessionId));
+    assert.ok(!matchesSession(snapshot,oldId,providerSession.sessionId));
+    assert.ok(!matchesSession(snapshot,ownId,'another-session'));
+    assert.deepEqual(snapshot,await (await accountRoute.GET(new Request('https://astral.example/api/me'))).json());
     verified=false;
     assert.equal(await getAppUser(),null);
+    assert.equal(await loadAccount(),null);
     assert.equal((await accountRoute.GET(new Request('https://astral.example/api/me'))).status,401);
     verified=true;
     // Importing the old identity through a shared provider link cannot replace this account.
     providerSession={userId:oldId,sessionId:`old_${id}`};
     assert.equal(await getAppUser(),null);
+    assert.equal(await loadAccount(),null);
     assert.equal((await accountRoute.GET(new Request('https://astral.example/api/me'))).status,401);
     assert.equal((await (await route.GET()).json()).ready,false);
     // Foreign origins cannot initiate or finish a login on this browser.
